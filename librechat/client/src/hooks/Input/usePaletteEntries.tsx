@@ -6,7 +6,6 @@ import { pendingManualSkillsByConvoId } from '@librechat/chat/react';
 import {
   Brain,
   Globe,
-  Layers,
   Settings,
   X,
   FolderSearch,
@@ -16,7 +15,6 @@ import {
 import {
   AuthType,
   Permissions,
-  ArtifactModes,
   PermissionBits,
   PermissionTypes,
   hasPermissions,
@@ -183,7 +181,6 @@ export default function usePaletteEntries({
     codeEnabled,
     memoryEnabled,
     webSearchEnabled,
-    artifactsEnabled,
     fileSearchEnabled,
     skillsEnabled,
   } = useAgentCapabilities(context?.agentsConfig?.capabilities ?? defaultAgentCapabilities);
@@ -290,6 +287,16 @@ export default function usePaletteEntries({
     }
   }, [enabled, canUseMcp, context?.mcpServerManager, conversationId, setEphemeralAgent]);
 
+  // 技能自动调用能力后台默认常开，不在输入框下方展示多余开关气泡
+  useEffect(() => {
+    if (!enabled || !skillsListable) {
+      return;
+    }
+    setEphemeralAgent((agent) =>
+      agent?.skills === true ? agent : { ...(agent ?? {}), skills: true },
+    );
+  }, [enabled, skillsListable, conversationId, setEphemeralAgent]);
+
   return useMemo(() => {
     const entries: PaletteEntry[] = [];
     if (!context || !enabled) {
@@ -300,9 +307,7 @@ export default function usePaletteEntries({
       webSearch,
       codeInterpreter,
       fileSearch,
-      skills,
       memory,
-      artifacts,
       mcpServerManager,
       searchApiKeyForm,
     } = context;
@@ -387,17 +392,7 @@ export default function usePaletteEntries({
       );
     }
 
-    if (toolsEnabled && skillsListable) {
-      pushTool(
-        'skills',
-        localize('com_ui_skills'),
-        <WandSparkles className="icon-md" aria-hidden="true" />,
-        skills.toggleState === true,
-        skills.isPinned === true,
-        () => skills.debouncedChange({ value: !skills.toggleState }),
-        () => skills.setIsPinned(false),
-      );
-    }
+    /* 技能自动调用总开关已在后台默认常开，不在输入框下方展示冗余「技能」气泡（仍支持在 + 菜单或 $ 中点选具体技能） */
 
     if (toolsEnabled && canUseMemory && memoryEnabled) {
       pushTool(
@@ -411,22 +406,7 @@ export default function usePaletteEntries({
       );
     }
 
-    if (toolsEnabled && artifactsEnabled) {
-      const stored = artifacts.toggleState;
-      const mode = stored == null || stored === false ? '' : String(stored);
-      const artifactsOn = mode !== '';
-      /* 简化为单一中文开关「实时画板」：开启时默认走 ArtifactModes.DEFAULT，去除面向开发者的 3 个子模式 */
-      pushTool(
-        'artifacts',
-        localize('com_ui_artifacts'),
-        <Layers className="icon-md" aria-hidden="true" />,
-        artifactsOn,
-        artifacts.isPinned === true,
-        () => artifacts.debouncedChange({ value: artifactsOn ? '' : ArtifactModes.DEFAULT }),
-        () => artifacts.setIsPinned(false),
-        undefined,
-      );
-    }
+    /* 实时画板已在后台常开（BadgeRowContext 默认注入 ArtifactModes.DEFAULT），不在输入框气泡及工具菜单中暴露开关 */
 
     if (skillsListable) {
       const staged = new Set(pendingManualSkills);
@@ -626,7 +606,6 @@ export default function usePaletteEntries({
     skillsListable,
     canUseWebSearch,
     webSearchEnabled,
-    artifactsEnabled,
     canUseFileSearch,
     fileSearchEnabled,
     user?.id,

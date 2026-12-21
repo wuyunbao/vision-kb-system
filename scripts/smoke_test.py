@@ -390,16 +390,16 @@ def check_librechat(host: str, port: str, bundler_port: str, static_port: str) -
     expected_bundler = f"http://{host}:{bundler_port}"
     expected_static = f"http://{host}:{static_port}"
     sandpack_ok = cfg.get("bundlerURL") == expected_bundler and cfg.get("staticBundlerURL") == expected_static
-    vision_models = models.get("VisionLLM") or []
+    vision_models = models.get("DeepSeek") or models.get("VisionLLM") or []
     kb_server = (mcp_tools.get("servers") or {}).get("vision-kb") or {}
     tool_names = [t.get("name") for t in kb_server.get("tools", [])]
     mcp_ok = len(tool_names) >= 4
 
     results.append(
         CheckResult(
-            "LibreChat 配置 + VisionLLM + MCP 连接",
+            "LibreChat 配置 + DeepSeek + MCP 连接",
             sandpack_ok and bool(vision_models) and mcp_ok,
-            f"sandpack_ok={sandpack_ok}, VisionLLM={vision_models}, mcp_tools={tool_names}",
+            f"sandpack_ok={sandpack_ok}, DeepSeek={vision_models}, mcp_tools={tool_names}",
         )
     )
     return results

@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sys
 import traceback
+from contextvars import ContextVar
 from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
@@ -17,19 +19,22 @@ from typing import Any, Callable
 
 import httpx
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastmcp import FastMCP
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine, text
 
+from api_v1 import router as vision_v1_router
+from feasibility import RequirementInput, evaluate_feasibility, validate_solution_export_guard
 from formulas import FormulaResult, calculate_formula, catalog
 from renderer import SolutionPayload, render_solution
 from selector import HardwareQuery, SelectionResult, query_hardware
 
 ALLOWED_LIGHTRAG_MODES = {"local", "global", "hybrid", "naive", "mix"}
 _ENGINE: Engine | None = None
+_CURRENT_USER_EMAIL: ContextVar[str] = ContextVar("current_user_email", default="")
 
 
 def _get_engine() -> Engine | None:
@@ -50,20 +55,37 @@ def _json_default(value: Any) -> Any:
 
 
 def _extract_question(args: dict[str, Any]) -> str | None:
-    for key in ("question", "query"):
-        value = args.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()[:2000]
-    solution = args.get("solution")
-    if isinstance(solution, BaseModel):
-        title = getattr(solution, "title", None)
-        if isinstance(title, str):
-            return title[:2000]
-    if isinstance(solution, dict):
-        title = solution.get("title")
-        if isinstance(title, str):
-            return title[:2000]
-    return None
+    for key in ("question", "query", "raw_question"):
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()[:2000]
+    req_obj = args.get("requirement")
+    if isinstance(req_obj, BaseModel) and getattr(req_obj, "raw_question", ""):
+        return str(getattr(req_obj, "raw_question"))[:2000]
+    if isinstance(req_obj, dict) and req_obj.get("raw_question"):
+        return str(req_obj["raw_question"])[:2000]
+    sol = args.get("solution")
+    title = getattr(sol, "title", None) if isinstance(sol, BaseModel) else (sol.get("title") if isinstance(sol, dict) else None)
+    return str(title)[:2000] if isinstance(title, str) and title else None
+
+
+def _infer_solution_category(tool_name: str, solution_json: Any) -> str:
+    """根据方案标题与需求概要自动归类，便于管理员后台按类别检索管理。"""
+    if tool_name != "render_and_export_solution" or not isinstance(solution_json, dict):
+        return "未分类"
+    text_blob = " ".join(str(solution_json.get(k) or "") for k in ("title", "requirement_summary", "solution_overview"))
+    rules = (
+        ("多工位复合方案", ("多工位", "复合", "双工位")),
+        ("3D轮廓/拆垛", ("3D", "3d", "拆垛", "点云", "结构光", "线激光", "深度")),
+        ("尺寸测量", ("尺寸", "测量", "公差", "亚像素", "外径", "内径")),
+        ("定位引导", ("定位", "引导", "抓取", "对位", "拆码垛")),
+        ("读码识别", ("读码", "条码", "二维码", "OCR", "字符识别")),
+        ("表面缺陷检测", ("缺陷", "划痕", "瑕疵", "外观", "脏污", "表面")),
+    )
+    for category, keywords in rules:
+        if any(kw in text_blob for kw in keywords):
+            return category
+    return "未分类"
 
 
 def _write_audit(
@@ -88,13 +110,15 @@ def _write_audit(
         "solution_json": json.dumps(solution_json, ensure_ascii=False, default=_json_default)
         if solution_json is not None
         else None,
+        "solution_category": _infer_solution_category(tool_name, solution_json),
+        "user_email": _CURRENT_USER_EMAIL.get(""),
         "error_message": error_message,
     }
     sql = text(
         "INSERT INTO audit_logs "
-        "(question, tool_name, tool_args, missing_fields, result_summary, solution_json, error_message) "
+        "(question, tool_name, tool_args, missing_fields, result_summary, solution_json, solution_category, user_email, error_message) "
         "VALUES (:question, :tool_name, CAST(:tool_args AS jsonb), CAST(:missing_fields AS jsonb), "
-        ":result_summary, CAST(:solution_json AS jsonb), :error_message)"
+        ":result_summary, CAST(:solution_json AS jsonb), :solution_category, :user_email, :error_message)"
     )
     try:
         with engine.begin() as conn:
@@ -126,7 +150,14 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                         if isinstance(raw_solution, BaseModel):
                             solution_json = raw_solution.model_dump()
                         elif isinstance(raw_solution, dict):
-                            solution_json = raw_solution
+                            solution_json = dict(raw_solution)
+                    if tool_name == "render_and_export_solution" and result.get("status") == "ok" and isinstance(solution_json, dict):
+                        solution_json = {
+                            **solution_json,
+                            "html_url": result.get("html_url"),
+                            "docx_url": result.get("docx_url"),
+                            "xlsx_url": result.get("xlsx_url"),
+                        }
                     if result.get("status") == "error":
                         error_message = str(result.get("message") or "tool error")[:1000]
                 return result
@@ -150,20 +181,35 @@ mcp = FastMCP("vision-kb-mcp")
 
 
 @mcp.tool()
+@audited("evaluate_requirement_feasibility")
+def evaluate_requirement_feasibility(requirement: RequirementInput) -> dict[str, Any]:
+    """【选型前必调门禁工具】核验用户需求是否属于工业视觉范围、核心参数是否齐备（缺参返回主动追问清单）、以及选型物理与工程可行性（违背单芯片分辨率上限、衍射极限、测量能力比 R<5、接口带宽、运动拖影或3D成像规律时返回 infeasible 阻断选型并给出定量理由与替代方向）。"""
+    req_obj = requirement if isinstance(requirement, RequirementInput) else RequirementInput.model_validate(requirement)
+    verdict = evaluate_feasibility(req_obj)
+    data = verdict.model_dump()
+    data["status"] = "ok" if verdict.allow_selection else verdict.verdict
+    data["message"] = verdict.title
+    return data
+
+
+@mcp.tool()
 @audited("calc_vision_formula")
 def calc_vision_formula(
     formula_id: str = "F01",
     fov_mm: float | None = None,
     min_defect_mm: float | None = None,
     oversampling_factor: float | None = None,
+    params: dict[str, float | None] | None = None,
 ) -> dict[str, Any]:
-    """【仅限工业机器视觉光学计算】确定性公式计算（内置 F01：所需单边像素 = FOV / (最小缺陷 / 过采样系数)）。非工业视觉计算场景（如通用绘图、游戏/3D 建模、闲聊）严禁调用。"""
-    params = {
+    """【仅限工业机器视觉光学计算】确定性公式计算（支持 F01~F08：F01 所需单边像素、F02 视场、F03 焦距反算、F04 远心视场、F05 靶面对角线、F06 景深、F07 线扫行频、F08 ToF 测距；F02~F08 请通过 params 传入对应参数）。非工业视觉计算场景严禁调用。"""
+    merged_params: dict[str, float | None] = {
         "fov_mm": fov_mm,
         "min_defect_mm": min_defect_mm,
         "oversampling_factor": oversampling_factor,
     }
-    result: FormulaResult = calculate_formula(formula_id, params)
+    if params:
+        merged_params.update(params)
+    result: FormulaResult = calculate_formula(formula_id, merged_params)
     payload = asdict(result)
     payload["missing_fields"] = list(result.missing_fields)
     payload["available_formulas"] = catalog()
@@ -262,6 +308,16 @@ def render_and_export_solution(solution: SolutionPayload) -> dict[str, Any]:
             "status": "rejected",
             "message": "本工具仅用于导出包含硬件选型、BOM 或光学计算结果的工业机器视觉方案书；非视觉方案任务请直接回复，切勿调用此工具。",
         }
+    multi_or_line = bool(
+        (payload.scene_spec and len(payload.scene_spec.stations) > 1)
+        or any(k in payload.title for k in ("多工位", "多相机", "拼接", "线阵", "线扫"))
+    )
+    block_reason = validate_solution_export_guard(
+        payload.title, payload.summary, payload.layout.fov_mm,
+        payload.layout.min_defect_mm, payload.layout.oversampling_factor, multi_or_line,
+    )
+    if block_reason:
+        return {"status": "rejected", "message": block_reason}
     return render_solution(payload)
 
 
@@ -278,15 +334,45 @@ async def _health() -> dict[str, Any]:
     return {"status": "ok", "service": "vision-kb-mcp", "database_ok": database_ok}
 
 
+def _is_mcp_authorized(request: Request, expected_key: str) -> bool:
+    auth_header = request.headers.get("authorization", "").strip()
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        if token and hmac.compare_digest(token, expected_key):
+            return True
+    api_key = request.headers.get("x-api-key", "").strip()
+    return bool(api_key) and hmac.compare_digest(api_key, expected_key)
+
+
 mcp_http_app = mcp.http_app(path="/mcp", transport="streamable-http")
 api = FastAPI(title="Vision KB MCP Server", lifespan=mcp_http_app.lifespan)
+
+
+@api.middleware("http")
+async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) -> Any:
+    """可选 MCP_API_KEY 鉴权 + 透传 X-User-Email 写入审计留痕。"""
+    expected_key = (os.getenv("MCP_API_KEY") or "").strip()
+    is_mcp_path = request.url.path == "/mcp" or request.url.path.startswith("/mcp/")
+    if expected_key and is_mcp_path and request.method != "OPTIONS":
+        if not _is_mcp_authorized(request, expected_key):
+            return JSONResponse(status_code=401, content={"detail": "MCP API Key 缺失或无效"})
+    user_email = (request.headers.get("x-user-email") or request.headers.get("x-user-id") or "").strip()
+    token = _CURRENT_USER_EMAIL.set(user_email)
+    try:
+        return await call_next(request)
+    finally:
+        _CURRENT_USER_EMAIL.reset(token)
+
+
 api.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=["Mcp-Session-Id"],
 )
 api.add_api_route("/health", _health, methods=["GET"])
+api.include_router(vision_v1_router)
 
 
 @api.get("/exports/{filename}")

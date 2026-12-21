@@ -1,12 +1,14 @@
 import { memo, useCallback, Suspense } from 'react';
-import { SquarePen } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { ShieldCheck, SquarePen } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Skeleton, Sidebar, Button, TooltipAnchor } from '@librechat/client';
 import type { NavLink } from '~/common';
 import { useShortcutAriaKey, useShortcutHint } from '~/hooks/useKeyboardShortcuts';
 import { useActivePanel, resolveActivePanel, DEFAULT_PANEL } from '~/Providers';
 import AgentMarketplaceButton from '~/components/Nav/AgentMarketplaceButton';
 import { CLOSE_SIDEBAR_ID } from '~/components/Chat/Menus/OpenSidebar';
+import { useAuthContext } from '~/hooks/AuthContext';
 import useDirection, { inlineSide } from '~/hooks/Nav/useDirection';
 import useNewChat from '~/hooks/Conversations/useNewChat';
 import { lazyWithRecovery } from '~/lib/assets/lazy';
@@ -139,11 +141,15 @@ function ExpandedPanel({
   switchToHistory: boolean;
 }) {
   const localize = useLocalize();
+  const { user } = useAuthContext();
+  const navigate = useNavigate();
   const tooltipSide = inlineSide(useDirection(), 'end');
   const location = useLocation();
   const { active, setActive } = useActivePanel();
   const effectiveActive = resolveActivePanel(active, links);
   const isInsightsRoute = location.pathname.startsWith('/insights');
+  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isFullPageRoute = isInsightsRoute || isAdminRoute;
 
   const toggleLabel = expanded ? 'com_nav_close_sidebar' : 'com_nav_open_sidebar';
   const toggleClick = expanded ? onCollapse : onExpand;
@@ -182,16 +188,39 @@ function ExpandedPanel({
             isActive={
               link.id === 'insights'
                 ? isInsightsRoute
-                : !isInsightsRoute && link.id === effectiveActive
+                : !isFullPageRoute && link.id === effectiveActive
             }
             expanded={expanded ?? true}
             setActive={setActive}
             onExpand={onExpand}
             onCollapse={onCollapse}
             onNavigate={onNavigate}
-            onLeaveInsights={isInsightsRoute ? onLeaveInsights : undefined}
+            onLeaveInsights={isFullPageRoute ? onLeaveInsights : undefined}
           />
         ))}
+        {user?.role === SystemRoles.ADMIN && (
+          <TooltipAnchor
+            side={tooltipSide}
+            description="管理后台（方案分类 / 用户管理 / 审计调优）"
+            render={
+              <Button
+                size="icon"
+                variant="nav"
+                aria-label="管理后台"
+                data-testid="sidebar-vision-admin-button"
+                aria-pressed={isAdminRoute}
+                className={
+                  isAdminRoute
+                    ? 'bg-surface-active-alt text-text-primary h-9 w-9'
+                    : 'h-9 w-9'
+                }
+                onClick={() => navigate('/admin')}
+              >
+                <ShieldCheck aria-hidden="true" className="text-text-primary h-5 w-5" />
+              </Button>
+            }
+          />
+        )}
       </div>
 
       <div className="mt-auto">

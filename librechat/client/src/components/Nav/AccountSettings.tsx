@@ -7,7 +7,6 @@ import {
   Archive,
   ChevronRight,
   CircleHelp,
-  ExternalLink,
   Files,
   Keyboard,
   LifeBuoy,
@@ -15,7 +14,6 @@ import {
   Scale,
   ShieldCheck,
 } from 'lucide-react';
-import { SystemRoles } from 'librechat-data-provider';
 import { ArchivedChatsModal } from '~/components/Nav/SettingsTabs/General/ArchivedChatsModal';
 import { filesDialogTriggerAtom, showFilesDialogAtom } from '~/store/filesDialog';
 import useDirection, { inlineSide } from '~/hooks/Nav/useDirection';
@@ -184,19 +182,6 @@ function AccountSettings({ collapsed = false }: { collapsed?: boolean }) {
           <GearIcon className="icon-md" aria-hidden="true" />
           {localize('com_nav_settings')}
         </Menu.MenuItem>
-        {user?.role === SystemRoles.ADMIN && (
-          <Menu.MenuItem
-            onClick={() => {
-              const adminUrl = `${window.location.protocol}//${window.location.hostname}:8501`;
-              openInNewTab(adminUrl);
-            }}
-            className="select-item text-sm"
-            data-testid="nav-vision-admin"
-          >
-            <ExternalLink className="icon-md" aria-hidden="true" />
-            管理后台（审计与调优）
-          </Menu.MenuItem>
-        )}
         <Menu.MenuSeparator className="bg-surface-hover -mx-1 my-1 h-px border-0" />
         <Menu.MenuItem onClick={() => logout()} className="select-item text-sm">
           <LogOut className="icon-md" aria-hidden="true" />

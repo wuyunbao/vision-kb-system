@@ -19,6 +19,13 @@ from openpyxl.styles import Font, PatternFill
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from selector import ALLOWED_BRANDS, ALLOWED_PRICE_TIERS
+from svg_diagrams import (
+    SceneSpec,
+    infer_scene_spec_from_payload,
+    render_25d_layout_svg,
+    render_hardware_topology_svg,
+    render_workflow_svg,
+)
 from templates.init_word_template import create_word_template
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -141,6 +148,10 @@ class SolutionPayload(BaseModel):
         default_factory=OpticalLayout,
         description="光学参数与工作距离布局信息",
     )
+    scene_spec: SceneSpec | None = Field(
+        default=None,
+        description="可选：非标多工位 2.5D 布局图、硬件连接拓扑与工作流程图结构化描述（未填时自动从硬件与布局推导）",
+    )
     notes: list[str] = Field(
         default_factory=list,
         description="注意事项、风险提示或参数库未收录说明列表（字符串数组）",
@@ -171,7 +182,15 @@ def render_html(payload: SolutionPayload, generated_at: str) -> str:
         autoescape=select_autoescape(["html", "j2"]),
     )
     template = env.get_template("solution.html.j2")
-    return template.render(**payload.model_dump(), generated_at=generated_at)
+    data = payload.model_dump()
+    spec = infer_scene_spec_from_payload(data)
+    return template.render(
+        **data,
+        generated_at=generated_at,
+        layout_25d_svg=render_25d_layout_svg(spec),
+        topology_svg=render_hardware_topology_svg(spec),
+        workflow_svg=render_workflow_svg(spec.workflow_steps),
+    )
 
 
 def _hardware_text(payload: SolutionPayload) -> str:
@@ -185,24 +204,33 @@ def _hardware_text(payload: SolutionPayload) -> str:
 
 
 def _docx_context(payload: SolutionPayload, generated_at: str) -> dict[str, str]:
-    formula_text = "；".join(
-        f"{f.formula_id} {f.name}: {f.result if f.result is not None else '未提供'} {f.unit}"
+    spec = infer_scene_spec_from_payload(payload.model_dump())
+    formula_text = "\n".join(
+        f"- {f.formula_id} {f.name}: {f.result if f.result is not None else '未提供'} {f.unit}（{f.message or '计算完成'}）"
         for f in payload.formula_results
     ) or "暂无公式计算结果"
+    topology_text = "\n".join(
+        f"- {st.name}：相机 {st.camera_label} | 镜头 {st.lens_label or st.lens_type} | 光路 {st.light_label or st.lighting} | WD={st.wd_mm or '待定'}mm | FOV={st.fov_text or '待定'}"
+        for st in spec.stations
+    ) or (payload.layout.notes or "见方案 HTML 实时 2.5D 布局图")
+    wf_steps = spec.workflow_steps or ["上料触发到位", "同步频闪采图", "图像/点云预处理", "核心定位/检测算法", "公差/良率判定", "通信输出与追溯"]
+    workflow_text = " → ".join(f"{idx}. {step}" for idx, step in enumerate(wf_steps, start=1))
     return {
         "title": payload.title,
         "customer": payload.customer or "未填写",
         "generated_at": generated_at,
         "summary": payload.summary or "未填写",
-        "requirements_text": "；".join(payload.requirements) or "未填写",
+        "requirements_text": "\n".join(f"- {r}" for r in payload.requirements) or "未填写",
+        "topology_text": topology_text,
         "formula_text": formula_text,
         "hardware_text": _hardware_text(payload),
-        "notes_text": "；".join(payload.notes) or "无",
+        "workflow_text": workflow_text,
+        "notes_text": "\n".join(f"- {n}" for n in payload.notes) or "请按现场标定与 POC 实测结果复核。",
     }
 
 
 def _append_bom_table(document: Document, payload: SolutionPayload) -> None:
-    document.add_heading("五、硬件 BOM 表", level=1)
+    document.add_heading("06 系统配置清单（BOM，默认隐藏单价）", level=1)
     headers = ["序号", "类别", "品牌", "型号", "数量", "关键参数", "价格档位", "尺寸图路径", "备注"]
     table = document.add_table(rows=1, cols=len(headers))
     table.style = "Table Grid"

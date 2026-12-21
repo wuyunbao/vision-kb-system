@@ -1,0 +1,24 @@
+{
+  "pages": [
+    "pages/form/form",
+    "pages/chat/chat",
+    "pages/solution/solution"
+  ],
+  "window": {
+    "navigationBarTitleText": "机器视觉选型助手",
+    "navigationBarBackgroundColor": "#1e3a8a",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f1f5f9"
+  },
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#1d4ed8",
+    "list": [
+      { "pagePath": "pages/form/form", "text": "需求录入" },
+      { "pagePath": "pages/chat/chat", "text": "智能问答" },
+      { "pagePath": "pages/solution/solution", "text": "方案库" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

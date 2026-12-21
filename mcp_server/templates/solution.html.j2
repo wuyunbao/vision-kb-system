@@ -58,38 +58,15 @@
   </table>
   {% else %}<p class="empty">暂无公式计算结果</p>{% endif %}
 
-  <h2>三、光学布局示意</h2>
+  <h2>三、2.5D 方案布局、光路与硬件连接拓扑（实时参数化生成）</h2>
   <div class="svg-wrap">
-    <svg viewBox="0 0 900 240" width="100%" height="240" role="img" aria-label="光学布局示意">
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L6,3 L0,6 z" fill="#52606d" />
-        </marker>
-      </defs>
-      <rect x="0" y="0" width="900" height="240" fill="#fbfdff" />
-      <line x1="40" y1="120" x2="860" y2="120" stroke="#9fb3c8" stroke-width="1.5" stroke-dasharray="6 5" />
-      <!-- 被测目标平面 -->
-      <rect x="60" y="88" width="16" height="64" fill="#2f80ed" />
-      <text x="34" y="172" font-size="13" fill="#102a43">被测目标</text>
-      <!-- 光源 -->
-      <path d="M110,40 L170,64 L170,176 L110,200 Z" fill="#fde68a" stroke="#d97706" />
-      <text x="108" y="222" font-size="13" fill="#102a43">光源（照明）</text>
-      <!-- 镜头 -->
-      <rect x="380" y="102" width="60" height="36" rx="4" fill="#cbd5e1" stroke="#52606d" />
-      <text x="374" y="160" font-size="13" fill="#102a43">镜头</text>
-      <!-- 相机 -->
-      <rect x="470" y="90" width="110" height="60" rx="6" fill="#dbeafe" stroke="#1d4ed8" />
-      <text x="488" y="126" font-size="14" fill="#102a43">工业相机</text>
-      <text x="596" y="126" font-size="13" fill="#52606d">→ 图像采集/处理</text>
-      <!-- 视场标注 -->
-      <line x1="60" y1="72" x2="170" y2="72" stroke="#52606d" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
-      <text x="64" y="62" font-size="13" fill="#102a43">FOV = {{ layout.fov_mm if layout.fov_mm is not none else "未提供" }}{% if layout.fov_mm is not none %} mm{% endif %}</text>
-      <!-- 工作距离标注 -->
-      <line x1="76" y1="196" x2="380" y2="196" stroke="#52606d" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
-      <text x="170" y="216" font-size="13" fill="#102a43">工作距离 = {{ layout.working_distance_mm if layout.working_distance_mm is not none else "未提供" }}{% if layout.working_distance_mm is not none %} mm{% endif %}</text>
-      <text x="620" y="54" font-size="12" fill="#52606d">最小缺陷：{{ layout.min_defect_mm if layout.min_defect_mm is not none else "未提供" }}{% if layout.min_defect_mm is not none %} mm{% endif %}</text>
-      <text x="620" y="74" font-size="12" fill="#52606d">过采样系数：{{ layout.oversampling_factor if layout.oversampling_factor is not none else "未提供" }}</text>
-    </svg>
+    {{ layout_25d_svg | safe }}
+  </div>
+  <div class="svg-wrap" style="margin-top: 12px;">
+    {{ topology_svg | safe }}
+  </div>
+  <div class="svg-wrap" style="margin-top: 12px;">
+    {{ workflow_svg | safe }}
   </div>
   {% if layout.notes %}<p class="note">{{ layout.notes }}</p>{% endif %}
 
