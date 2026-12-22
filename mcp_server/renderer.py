@@ -1,4 +1,4 @@
-"""方案渲染与导出模块：离线自包含 HTML、Word 方案书与 Excel BOM。"""
+"""方案渲染与导出模块：离线自包含 HTML、PPT 主交付、Word 方案书与 Excel BOM。"""
 
 from __future__ import annotations
 
@@ -24,13 +24,20 @@ from templates.init_word_template import create_word_template
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
 
-BRAND_HINT = "标准品牌名（必须为 14 个标准品牌之一，未知留空 ''）：" + "、".join(ALLOWED_BRANDS)
+class PptxExportError(RuntimeError):
+    """PPT 导出失败（依赖缺失或写入异常），由 render_solution 转为结构化错误结果。"""
+
+
+BRAND_HINT = "标准品牌名（必须为 14 个标准品牌之一；参数库未收录的品类填 '参数库未收录' 或留空 ''）：" + "、".join(ALLOWED_BRANDS)
 PRICE_TIER_HINT = "价格档位（仅允许：经济 / 主流 / 高端，未知留空 ''，严禁填具体金额）"
 
 
 def _normalize_brand(value: str) -> str:
     cleaned = value.strip()
     if not cleaned:
+        return ""
+    # 未收录品类按业务红线显式标注“参数库未收录”，品牌归一化为空，不视为非法品牌
+    if cleaned == "参数库未收录":
         return ""
     if cleaned in ALLOWED_BRANDS:
         return cleaned
@@ -54,11 +61,12 @@ def _normalize_price_tier(value: str) -> str:
 class FormulaSummary(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    formula_id: str = Field(description="公式编号，如 F01")
+    formula_id: str = Field(description="公式编号，如 F01、B04")
     name: str = Field(default="", description="公式名称，如 所需单边像素")
-    result: float | None = Field(default=None, description="计算结果数值")
+    result: float | None = Field(default=None, description="计算结果数值（按公式内部精度）")
     unit: str = Field(default="", description="结果单位，如 pixel、mm")
     message: str = Field(default="", description="简要推导说明或结论")
+    formatted: str = Field(default="", description="按口径格式化的展示串（如 14.40 mm、0.040850 mm/px），空则回退 result+unit")
 
 
 class SelectedHardware(BaseModel):
@@ -105,6 +113,16 @@ class BomItem(BaseModel):
         return _normalize_price_tier(value)
 
 
+class StationLayout(BaseModel):
+    """单个工位的布局描述，供 2.5D 整体布局图与线扫图使用。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    name: str = Field(default="工位 1 检测", description="工位名称，如 工位1 正面外观检测")
+    camera_type: str = Field(default="area", description="相机类型：area 面阵 / linescan 线扫 / laser 3D 线激光")
+    note: str = Field(default="", description="工位检测内容备注（短文本）")
+
+
 class OpticalLayout(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -113,6 +131,13 @@ class OpticalLayout(BaseModel):
     min_defect_mm: float | None = Field(default=None, description="最小检测缺陷或特征尺寸（mm）")
     oversampling_factor: float | None = Field(default=None, description="过采样系数（通常 2~5）")
     notes: str = Field(default="", description="光学布局与打光说明")
+    lighting_method: str = Field(default="", description="照明方式（环形明场/低角度暗场/同轴/背光/3D线激光），用于自动匹配光路图")
+    diagram: str = Field(
+        default="",
+        description="显式指定图示类型（simple_lightpath/brightfield_ring/darkfield_low_angle/coaxial/backlight/3d_laser_triangulation/shaft_rotary_linescan），空则按 lighting_method 自动匹配",
+    )
+    camera_count: int | None = Field(default=None, ge=1, le=6, description="相机/工位数量（未提供 stations 时按此生成默认工位）")
+    stations: list[StationLayout] = Field(default_factory=list, description="多工位布局明细（最多 6 个）")
 
 
 class SolutionPayload(BaseModel):
@@ -140,6 +165,10 @@ class SolutionPayload(BaseModel):
     layout: OpticalLayout = Field(
         default_factory=OpticalLayout,
         description="光学参数与工作距离布局信息",
+    )
+    workflow_steps: list[str] = Field(
+        default_factory=list,
+        description="标准工作流程步骤（可选，最多 7 步；不填则使用内置默认 5 步流程：触发/采图/预处理/定位/检测测量）",
     )
     notes: list[str] = Field(
         default_factory=list,
@@ -266,22 +295,33 @@ def render_xlsx(payload: SolutionPayload, target: Path) -> Path:
     return target
 
 
+def render_pptx(payload: SolutionPayload, generated_at: str, target: Path) -> list[str]:
+    """生成 PPT 方案书（主交付物），返回图示光栅化等降级警告列表。"""
+    try:
+        from pptx_builder import build_pptx
+    except Exception as exc:  # noqa: BLE001 - 依赖缺失时转为结构化错误，不裸露堆栈
+        raise PptxExportError(f"PPT 导出组件不可用（请确认已安装 python-pptx）：{exc}") from exc
+    try:
+        return build_pptx(payload, generated_at, target)
+    except Exception as exc:  # noqa: BLE001
+        raise PptxExportError(f"PPT 生成失败：{exc}") from exc
+
+
 def render_solution(payload: SolutionPayload) -> dict[str, Any]:
-    """一次生成 HTML / DOCX / XLSX 三个文件并返回下载信息。"""
+    """一次生成 PPT（主交付）/ HTML / DOCX / XLSX 四个文件并返回下载信息。"""
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     export_dir = _export_dir()
     stem = f"{datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}-{_slugify(payload.title)}"
     html_path = export_dir / f"{stem}.html"
     docx_path = export_dir / f"{stem}.docx"
     xlsx_path = export_dir / f"{stem}.xlsx"
+    pptx_path = export_dir / f"{stem}.pptx"
 
     html = render_html(payload, generated_at)
     html_path.write_text(html, encoding="utf-8")
     render_docx(payload, generated_at, docx_path)
     render_xlsx(payload, xlsx_path)
-    return {
-        "status": "ok",
-        "message": "方案已生成并导出（支持右侧实时预览与 Word/Excel 下载）",
+    base_result: dict[str, Any] = {
         "title": payload.title,
         "generated_at": generated_at,
         "html_url": _public_url(html_path.name),
@@ -292,4 +332,21 @@ def render_solution(payload: SolutionPayload) -> dict[str, Any]:
             "docx": str(docx_path),
             "xlsx": str(xlsx_path),
         },
+    }
+    try:
+        pptx_warnings = render_pptx(payload, generated_at, pptx_path)
+    except PptxExportError as exc:
+        return {
+            **base_result,
+            "status": "error",
+            "message": f"HTML/Word/Excel 已生成，但 PPT 导出失败：{exc}",
+            "pptx_url": None,
+        }
+    return {
+        **base_result,
+        "status": "ok",
+        "message": "方案已生成并导出（PPT 主交付，同步提供右侧 HTML 预览与 Word/Excel 下载）",
+        "pptx_url": _public_url(pptx_path.name),
+        "pptx_warnings": pptx_warnings,
+        "files": {**base_result["files"], "pptx": str(pptx_path)},
     }

@@ -156,14 +156,17 @@ def calc_vision_formula(
     fov_mm: float | None = None,
     min_defect_mm: float | None = None,
     oversampling_factor: float | None = None,
+    params: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """【仅限工业机器视觉光学计算】确定性公式计算（内置 F01：所需单边像素 = FOV / (最小缺陷 / 过采样系数)）。非工业视觉计算场景（如通用绘图、游戏/3D 建模、闲聊）严禁调用。"""
-    params = {
-        "fov_mm": fov_mm,
-        "min_defect_mm": min_defect_mm,
-        "oversampling_factor": oversampling_factor,
-    }
-    result: FormulaResult = calculate_formula(formula_id, params)
+    """【仅限工业机器视觉光学/测量计算】确定性公式计算，内置 F01~F16 与 B01~B05 共 21 条（见返回中的 available_formulas）。
+
+    F01 兼容旧参数 fov_mm / min_defect_mm / oversampling_factor；其余公式统一通过 params 字典传参，键名与 available_formulas 中 required_params 一致，例如 F04 焦距 {"working_distance_mm":300,"sensor_size_mm":4.8,"fov_mm":100}。缺参时返回 missing_fields 按提示补全后再调。非工业视觉计算场景（如通用绘图、游戏/3D 建模、闲聊）严禁调用。"""
+    merged: dict[str, float] = {}
+    if isinstance(params, dict):
+        merged.update({str(k): v for k, v in params.items() if v is not None})
+    legacy = {"fov_mm": fov_mm, "min_defect_mm": min_defect_mm, "oversampling_factor": oversampling_factor}
+    merged.update({k: v for k, v in legacy.items() if v is not None})
+    result: FormulaResult = calculate_formula(formula_id, merged)
     payload = asdict(result)
     payload["missing_fields"] = list(result.missing_fields)
     payload["available_formulas"] = catalog()

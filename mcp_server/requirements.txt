@@ -9,3 +9,6 @@ python-docx
 openpyxl
 httpx
 pydantic
+python-pptx
+cairosvg
+
