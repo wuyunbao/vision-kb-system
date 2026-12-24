@@ -1,0 +1,942 @@
+{
+  "import_batch": {
+    "format": "csv",
+    "pk": [
+      "batch_id"
+    ],
+    "required": [
+      "batch_id",
+      "source_version",
+      "pipeline_version"
+    ],
+    "columns": {
+      "batch_id": "code",
+      "source_version": "code",
+      "pipeline_version": "code",
+      "manifest_sha256": "sha256_hex",
+      "note": "text"
+    }
+  },
+  "brand": {
+    "format": "csv",
+    "pk": [
+      "brand_id"
+    ],
+    "required": [
+      "brand_id",
+      "name_zh",
+      "name_en"
+    ],
+    "columns": {
+      "brand_id": "code",
+      "name_zh": "code",
+      "name_en": "code"
+    }
+  },
+  "category": {
+    "format": "csv",
+    "pk": [
+      "category_id"
+    ],
+    "required": [
+      "category_id",
+      "family",
+      "name_zh"
+    ],
+    "columns": {
+      "category_id": "code",
+      "family": "code",
+      "name_zh": "code"
+    }
+  },
+  "alias": {
+    "format": "csv",
+    "pk": [
+      "alias_id"
+    ],
+    "required": [
+      "alias_id",
+      "kind",
+      "alias_text",
+      "canonical_text",
+      "evidence"
+    ],
+    "columns": {
+      "alias_id": "code",
+      "kind": "code",
+      "alias_text": "code",
+      "canonical_text": "code",
+      "brand_id": "code",
+      "category_id": "code",
+      "evidence": "text"
+    }
+  },
+  "field_dictionary": {
+    "format": "csv",
+    "pk": [
+      "source_table",
+      "source_field"
+    ],
+    "required": [
+      "source_table",
+      "source_field",
+      "category_id",
+      "label_zh",
+      "targets",
+      "data_type",
+      "parse_rule"
+    ],
+    "columns": {
+      "source_table": "code",
+      "source_field": "code",
+      "category_id": "code",
+      "label_zh": "text",
+      "targets": "jsonb",
+      "data_type": "code",
+      "unit": "text",
+      "enum_values": "jsonb",
+      "parse_rule": "text",
+      "nonempty_count": "integer",
+      "issue_count": "integer"
+    }
+  },
+  "product": {
+    "format": "csv",
+    "pk": [
+      "product_id"
+    ],
+    "required": [
+      "product_id",
+      "category_id",
+      "family",
+      "brand_id",
+      "model_raw",
+      "model_search",
+      "model_kind"
+    ],
+    "columns": {
+      "product_id": "code",
+      "category_id": "code",
+      "family": "code",
+      "brand_id": "code",
+      "model_raw": "code",
+      "model_search": "code",
+      "series": "text",
+      "model_kind": "code",
+      "description": "text"
+    }
+  },
+  "variant": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id",
+      "product_id",
+      "family",
+      "variant_key",
+      "attributes",
+      "status",
+      "is_orderable",
+      "batch_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "product_id": "code",
+      "family": "code",
+      "variant_key": "code",
+      "attributes": "jsonb",
+      "status": "review_state",
+      "is_orderable": "boolean",
+      "batch_id": "code"
+    }
+  },
+  "source_row": {
+    "format": "jsonl",
+    "pk": [
+      "batch_id",
+      "source_table",
+      "record_no"
+    ],
+    "required": [
+      "batch_id",
+      "source_table",
+      "source_path",
+      "file_sha256",
+      "record_no",
+      "raw_data",
+      "disposition"
+    ],
+    "columns": {
+      "batch_id": "code",
+      "source_table": "code",
+      "source_path": "text",
+      "file_sha256": "sha256_hex",
+      "record_no": "integer",
+      "physical_line": "integer",
+      "raw_data": "jsonb",
+      "disposition": "code",
+      "variant_id": "code",
+      "reason": "text"
+    }
+  },
+  "data_issue": {
+    "format": "csv",
+    "pk": [
+      "issue_id"
+    ],
+    "required": [
+      "issue_id",
+      "batch_id",
+      "source_path",
+      "locator",
+      "issue_type",
+      "severity",
+      "reason",
+      "status"
+    ],
+    "columns": {
+      "issue_id": "code",
+      "batch_id": "code",
+      "source_path": "text",
+      "locator": "text",
+      "variant_id": "code",
+      "source_field": "text",
+      "raw_value": "text",
+      "issue_type": "code",
+      "severity": "code",
+      "reason": "text",
+      "impact": "text",
+      "suggested_action": "text",
+      "owner_ref": "text",
+      "status": "code"
+    }
+  },
+  "spec_common": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "length_mm": "pos",
+      "width_mm": "pos",
+      "height_mm": "pos",
+      "weight_g": "amount",
+      "power_w": "amount",
+      "voltage_v": "pos",
+      "current_a": "amount",
+      "supply_text": "text",
+      "temperature_min_c": "numeric",
+      "temperature_max_c": "numeric",
+      "ip_rating": "text",
+      "extra": "jsonb"
+    }
+  },
+  "variant_interface": {
+    "format": "csv",
+    "pk": [
+      "variant_id",
+      "kind",
+      "interface_code"
+    ],
+    "required": [
+      "variant_id",
+      "kind",
+      "interface_code"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "kind": "code",
+      "interface_code": "code",
+      "port_count": "integer",
+      "details": "jsonb"
+    }
+  },
+  "spec_camera": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "width_px": "integer",
+      "height_px": "integer",
+      "pixel_um": "pos",
+      "sensor_format": "text",
+      "sensor_model": "text",
+      "sensor_type": "text",
+      "sensor_width_mm": "pos",
+      "sensor_height_mm": "pos",
+      "fps": "pos",
+      "line_rate_hz": "pos",
+      "shutter": "text",
+      "bit_depth": "integer",
+      "exposure_min_us": "amount",
+      "exposure_max_us": "amount",
+      "color": "text",
+      "trigger_mode": "text",
+      "bandwidth_mbps": "pos",
+      "spectral_min_nm": "pos",
+      "spectral_max_nm": "pos",
+      "measure_min_c": "numeric",
+      "measure_max_c": "numeric",
+      "temperature_accuracy_c": "amount",
+      "cpu": "text",
+      "memory_text": "text",
+      "os_name": "text",
+      "algorithms": "text",
+      "software": "text"
+    }
+  },
+  "spec_camera3d": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "principle": "text",
+      "near_width_mm": "pos",
+      "near_height_mm": "pos",
+      "mid_width_mm": "pos",
+      "mid_height_mm": "pos",
+      "far_width_mm": "pos",
+      "far_height_mm": "pos",
+      "center_distance_mm": "pos",
+      "range_min_mm": "amount",
+      "range_max_mm": "pos",
+      "depth_range_mm": "pos",
+      "x_resolution_mm": "pos",
+      "y_resolution_mm": "pos",
+      "z_resolution_mm": "pos",
+      "accuracy_mm": "amount",
+      "z_accuracy_mm": "amount",
+      "test_distance_mm": "pos",
+      "line_rate_min_hz": "amount",
+      "line_rate_max_hz": "pos",
+      "capture_min_us": "amount",
+      "capture_max_us": "amount",
+      "depth_width_px": "integer",
+      "depth_height_px": "integer",
+      "rgb_width_px": "integer",
+      "rgb_height_px": "integer",
+      "laser_type": "text",
+      "wavelength_nm": "pos",
+      "laser_class": "text"
+    }
+  },
+  "spec_lens": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "focal_min_mm": "pos",
+      "focal_max_mm": "pos",
+      "aperture_min": "pos",
+      "aperture_max": "pos",
+      "sensor_format": "text",
+      "image_circle_mm": "pos",
+      "resolution_mp": "pos",
+      "resolution_lp_mm": "pos",
+      "wd_min_mm": "amount",
+      "wd_max_mm": "pos",
+      "magnification_min": "pos",
+      "magnification_max": "pos",
+      "distortion_pct": "numeric",
+      "telecentricity_deg": "amount",
+      "fov_width_mm": "pos",
+      "fov_height_mm": "pos",
+      "dof_min_mm": "amount",
+      "dof_max_mm": "amount",
+      "light_type": "text"
+    }
+  },
+  "spec_light": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "color": "text",
+      "wavelength_nm": "pos",
+      "angle_deg": "numeric",
+      "total_length_mm": "pos",
+      "active_length_mm": "pos",
+      "active_width_mm": "pos",
+      "outer_diameter_mm": "pos",
+      "inner_diameter_mm": "amount",
+      "outer_radius_mm": "pos",
+      "inner_radius_mm": "amount",
+      "optical_path": "text",
+      "center_hole_mm": "amount",
+      "has_hole": "boolean",
+      "is_parallel": "boolean",
+      "channels": "integer",
+      "connector": "text",
+      "terminal": "text",
+      "controller_raw": "text"
+    }
+  },
+  "spec_controller": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "controller_type": "text",
+      "driver_mode": "text",
+      "channels": "integer",
+      "pwm_hz": "pos",
+      "control_type": "text",
+      "total_output_w": "pos",
+      "channel_output_w": "pos",
+      "output_v": "pos",
+      "total_output_a": "pos",
+      "channel_output_a": "pos",
+      "input_min_v": "pos",
+      "input_max_v": "pos",
+      "trigger_mode": "text",
+      "external_trigger": "boolean",
+      "delay_us": "amount",
+      "delay_op": "text",
+      "line_rate_hz": "pos",
+      "pulse_width_us": "pos",
+      "communication": "text",
+      "suitable_light": "text"
+    }
+  },
+  "spec_reader": {
+    "format": "csv",
+    "pk": [
+      "variant_id"
+    ],
+    "required": [
+      "variant_id"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "width_px": "integer",
+      "height_px": "integer",
+      "fps": "pos",
+      "reads_per_s": "pos",
+      "move_mm_s": "amount",
+      "focal_mm": "pos",
+      "sensor_format": "text",
+      "focus_method": "text",
+      "wd_min_mm": "amount",
+      "wd_max_mm": "pos",
+      "near_width_mm": "pos",
+      "near_height_mm": "pos",
+      "far_width_mm": "pos",
+      "far_height_mm": "pos",
+      "symbologies": "jsonb",
+      "communication": "text",
+      "line_rate_hz": "pos"
+    }
+  },
+  "spec_value": {
+    "format": "jsonl",
+    "pk": [
+      "batch_id",
+      "source_table",
+      "record_no",
+      "source_field",
+      "target_key"
+    ],
+    "required": [
+      "batch_id",
+      "source_table",
+      "record_no",
+      "source_field",
+      "target_key",
+      "status"
+    ],
+    "columns": {
+      "batch_id": "code",
+      "source_table": "code",
+      "record_no": "integer",
+      "source_field": "code",
+      "target_key": "code",
+      "raw_value": "text",
+      "normalized": "jsonb",
+      "value_num": "numeric",
+      "min_num": "numeric",
+      "max_num": "numeric",
+      "comparator": "text",
+      "unit": "text",
+      "conditions": "jsonb",
+      "status": "code",
+      "reason": "text"
+    }
+  },
+  "accessory_relation": {
+    "format": "csv",
+    "pk": [
+      "relation_id"
+    ],
+    "required": [
+      "relation_id",
+      "source_variant_id",
+      "relation_type",
+      "target_level",
+      "target_raw",
+      "match_status",
+      "evidence",
+      "status",
+      "batch_id"
+    ],
+    "columns": {
+      "relation_id": "code",
+      "source_variant_id": "code",
+      "relation_type": "code",
+      "target_level": "code",
+      "target_raw": "text",
+      "target_product_id": "code",
+      "target_variant_id": "code",
+      "conditions": "jsonb",
+      "exclusions": "jsonb",
+      "match_status": "code",
+      "evidence": "text",
+      "status": "review_state",
+      "batch_id": "code"
+    }
+  },
+  "compatibility_rule": {
+    "format": "jsonl",
+    "pk": [
+      "rule_id",
+      "version"
+    ],
+    "required": [
+      "rule_id",
+      "version",
+      "rule_type",
+      "subject_type",
+      "object_type",
+      "missing_action",
+      "description",
+      "evidence",
+      "status"
+    ],
+    "columns": {
+      "rule_id": "code",
+      "version": "code",
+      "rule_type": "code",
+      "subject_type": "code",
+      "object_type": "code",
+      "scenario": "text",
+      "lhs": "text",
+      "operator": "text",
+      "rhs": "text",
+      "threshold": "numeric",
+      "unit": "text",
+      "conditions": "jsonb",
+      "missing_action": "code",
+      "description": "text",
+      "evidence": "text",
+      "status": "review_state",
+      "reviewed_by": "text",
+      "reviewed_at": "timestamp with time zone"
+    }
+  },
+  "asset": {
+    "format": "csv",
+    "pk": [
+      "asset_id"
+    ],
+    "required": [
+      "asset_id",
+      "batch_id",
+      "original_path",
+      "purpose",
+      "quality",
+      "decoded",
+      "displayable",
+      "status"
+    ],
+    "columns": {
+      "asset_id": "code",
+      "batch_id": "code",
+      "original_path": "text",
+      "storage_key": "text",
+      "sha256": "sha256_hex",
+      "format": "text",
+      "width_px": "integer",
+      "height_px": "integer",
+      "purpose": "code",
+      "quality": "code",
+      "decoded": "boolean",
+      "displayable": "boolean",
+      "status": "review_state"
+    }
+  },
+  "variant_asset": {
+    "format": "csv",
+    "pk": [
+      "variant_id",
+      "asset_id"
+    ],
+    "required": [
+      "variant_id",
+      "asset_id",
+      "evidence",
+      "is_shared",
+      "status"
+    ],
+    "columns": {
+      "variant_id": "code",
+      "asset_id": "code",
+      "evidence": "text",
+      "is_shared": "boolean",
+      "conflict_note": "text",
+      "status": "review_state"
+    }
+  },
+  "document": {
+    "format": "csv",
+    "pk": [
+      "document_id"
+    ],
+    "required": [
+      "document_id",
+      "batch_id",
+      "title",
+      "doc_type",
+      "source_path",
+      "text_quality",
+      "image_status",
+      "redacted",
+      "status"
+    ],
+    "columns": {
+      "document_id": "code",
+      "batch_id": "code",
+      "title": "text",
+      "doc_type": "code",
+      "source_path": "text",
+      "sha256": "sha256_hex",
+      "version": "text",
+      "language": "text",
+      "brand_id": "code",
+      "category_id": "code",
+      "series": "text",
+      "model_scope": "text",
+      "intents": "jsonb",
+      "page_count": "integer",
+      "text_quality": "code",
+      "image_status": "code",
+      "is_current": "boolean",
+      "redacted": "boolean",
+      "status": "review_state"
+    }
+  },
+  "document_product": {
+    "format": "csv",
+    "pk": [
+      "link_id"
+    ],
+    "required": [
+      "link_id",
+      "document_id",
+      "evidence",
+      "status"
+    ],
+    "columns": {
+      "link_id": "code",
+      "document_id": "code",
+      "product_id": "code",
+      "category_id": "code",
+      "series": "text",
+      "evidence": "text",
+      "confidence": "numeric",
+      "status": "review_state"
+    }
+  },
+  "chunk": {
+    "format": "jsonl",
+    "pk": [
+      "chunk_id"
+    ],
+    "required": [
+      "chunk_id",
+      "document_id",
+      "seq",
+      "kind",
+      "body",
+      "redacted",
+      "status"
+    ],
+    "columns": {
+      "chunk_id": "code",
+      "document_id": "code",
+      "seq": "integer",
+      "kind": "code",
+      "section_path": "text",
+      "page_from": "integer",
+      "page_to": "integer",
+      "anchor": "text",
+      "body": "text",
+      "question": "text",
+      "answer": "text",
+      "table_header": "jsonb",
+      "metadata": "jsonb",
+      "evidence": "text",
+      "redacted": "boolean",
+      "status": "review_state"
+    }
+  },
+  "asset_chunk": {
+    "format": "csv",
+    "pk": [
+      "asset_id",
+      "chunk_id"
+    ],
+    "required": [
+      "asset_id",
+      "chunk_id",
+      "locator",
+      "status"
+    ],
+    "columns": {
+      "asset_id": "code",
+      "chunk_id": "code",
+      "caption": "text",
+      "context_text": "text",
+      "locator": "text",
+      "annotations": "jsonb",
+      "status": "review_state"
+    }
+  },
+  "solution_case": {
+    "format": "jsonl",
+    "pk": [
+      "case_id"
+    ],
+    "required": [
+      "case_id",
+      "document_id",
+      "locator",
+      "source_kind",
+      "title",
+      "redacted",
+      "status"
+    ],
+    "columns": {
+      "case_id": "code",
+      "document_id": "code",
+      "locator": "text",
+      "source_kind": "code",
+      "title": "text",
+      "industry": "text",
+      "workpiece": "text",
+      "material": "text",
+      "surface": "text",
+      "environment": "text",
+      "requirements": "jsonb",
+      "architecture": "text",
+      "workflow": "jsonb",
+      "outcome": "text",
+      "limitations": "text",
+      "redacted": "boolean",
+      "status": "review_state"
+    }
+  },
+  "case_task": {
+    "format": "jsonl",
+    "pk": [
+      "task_id"
+    ],
+    "required": [
+      "task_id",
+      "case_id",
+      "task_type",
+      "original_name",
+      "evidence"
+    ],
+    "columns": {
+      "task_id": "code",
+      "case_id": "code",
+      "task_type": "code",
+      "original_name": "text",
+      "station": "text",
+      "view_direction": "text",
+      "inspection_area": "text",
+      "feature": "text",
+      "feature_mm": "pos",
+      "accuracy_mm": "amount",
+      "tolerance_mm": "amount",
+      "fov_width_mm": "pos",
+      "fov_height_mm": "pos",
+      "wd_mm": "amount",
+      "speed_mm_s": "amount",
+      "cycle_s": "pos",
+      "imaging_mode": "text",
+      "camera_count": "integer",
+      "lighting_direction": "text",
+      "algorithm_steps": "jsonb",
+      "conditions": "jsonb",
+      "evidence": "text"
+    }
+  },
+  "case_bom": {
+    "format": "jsonl",
+    "pk": [
+      "bom_id"
+    ],
+    "required": [
+      "bom_id",
+      "case_id",
+      "line_no",
+      "component",
+      "match_status",
+      "evidence"
+    ],
+    "columns": {
+      "bom_id": "code",
+      "case_id": "code",
+      "line_no": "integer",
+      "component": "text",
+      "category_id": "code",
+      "brand_raw": "text",
+      "model_raw": "text",
+      "variant_id": "code",
+      "match_status": "code",
+      "qty": "pos",
+      "unit": "text",
+      "share_key": "code",
+      "optional": "boolean",
+      "key_specs": "jsonb",
+      "evidence": "text",
+      "check_result": "text",
+      "risk": "text"
+    }
+  },
+  "case_bom_task": {
+    "format": "csv",
+    "pk": [
+      "bom_id",
+      "task_id"
+    ],
+    "required": [
+      "case_id",
+      "bom_id",
+      "task_id"
+    ],
+    "columns": {
+      "case_id": "code",
+      "bom_id": "code",
+      "task_id": "code"
+    }
+  },
+  "case_asset": {
+    "format": "csv",
+    "pk": [
+      "link_id"
+    ],
+    "required": [
+      "link_id",
+      "case_id",
+      "asset_id",
+      "locator",
+      "status"
+    ],
+    "columns": {
+      "link_id": "code",
+      "case_id": "code",
+      "task_id": "code",
+      "asset_id": "code",
+      "caption": "text",
+      "locator": "text",
+      "status": "review_state"
+    }
+  },
+  "pricing_rule": {
+    "format": "csv",
+    "pk": [
+      "pricing_rule_id"
+    ],
+    "required": [
+      "pricing_rule_id",
+      "version",
+      "description",
+      "parameters",
+      "evidence",
+      "status"
+    ],
+    "columns": {
+      "pricing_rule_id": "code",
+      "version": "code",
+      "description": "text",
+      "parameters": "jsonb",
+      "evidence": "text",
+      "status": "review_state",
+      "approved_by": "text",
+      "approved_at": "timestamp with time zone"
+    }
+  },
+  "product_price": {
+    "format": "csv",
+    "pk": [
+      "price_id"
+    ],
+    "required": [
+      "price_id",
+      "variant_id",
+      "customer_ref",
+      "price_version",
+      "unit",
+      "currency",
+      "tax_included",
+      "unit_price",
+      "min_qty",
+      "valid_from",
+      "evidence",
+      "status"
+    ],
+    "columns": {
+      "price_id": "code",
+      "variant_id": "code",
+      "customer_ref": "code",
+      "customer_sku": "text",
+      "price_version": "code",
+      "unit": "code",
+      "currency": "text",
+      "tax_included": "boolean",
+      "tax_rate": "numeric",
+      "unit_price": "amount",
+      "min_qty": "integer",
+      "max_qty": "integer",
+      "pricing_rule_id": "code",
+      "valid_from": "date",
+      "valid_to": "date",
+      "evidence": "text",
+      "status": "review_state",
+      "approved_by": "text",
+      "approved_at": "timestamp with time zone"
+    }
+  }
+}

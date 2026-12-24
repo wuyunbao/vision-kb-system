@@ -1,0 +1,518 @@
+source_table,source_field,suggested_targets,note
+archedlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+archedlight,totallength,"[""spec_light.total_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,worklength,"[""spec_light.active_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,thoroughfarecount,"[""spec_light.channels""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,connector,"[""spec_light.connector""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+archedlight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+archedlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+arclight,angle,"[""spec_light.angle_deg""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+arclight,outsideradius,"[""spec_light.outer_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+arclight,insideradius,"[""spec_light.inner_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+arclight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+arclight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+arealight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+arealight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,lightpath,"[""spec_light.optical_path""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,mesopore,"[""spec_light.center_hole_mm""]",核实量纲及条件后写入，不可解析时保留原值
+arealight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+backlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+backlight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,lightpath,"[""spec_light.optical_path""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,mesopore,"[""spec_light.center_hole_mm""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+backlight,hole,"[""spec_light.has_hole""]",重点复核语义、单位和多值，存疑仅存原文
+backlight,parallel,"[""spec_light.is_parallel""]",重点复核语义、单位和多值，存疑仅存原文
+bowlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+bowlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+bowlight,outsideradius,"[""spec_light.outer_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+bowlight,insideradius,"[""spec_light.inner_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+bowlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+bowlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+coaxiallight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+coaxiallight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,lightpath,"[""spec_light.optical_path""]",核实量纲及条件后写入，不可解析时保留原值
+coaxiallight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,mp,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+codereader,resolutionlength,"[""spec_reader.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,resolutionheight,"[""spec_reader.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,fps,"[""spec_reader.fps""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,readspeed,"[""spec_reader.reads_per_s""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,focallength,"[""spec_reader.focal_mm""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,sensorsize,"[""spec_reader.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,targetsize,"[""spec_reader.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,focusmethod,"[""spec_reader.focus_method""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,workdistance,"[""spec_reader.wd_min_mm"", ""spec_reader.wd_max_mm""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,fov,"[""spec_reader.near_width_mm"", ""spec_reader.near_height_mm"", ""spec_reader.far_width_mm"", ""spec_reader.far_height_mm""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+codereader,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,barcodetype,"[""spec_reader.symbologies""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,communication,"[""spec_reader.communication""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,io,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+codereader,lensinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,movespeed,"[""spec_reader.move_mm_s""]",核实量纲及条件后写入，不可解析时保留原值
+codereader,linefrequency,"[""spec_reader.line_rate_hz""]",重点复核语义、单位和多值，存疑仅存原文
+infraredtemperaturecamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,resolutionlength,"[""spec_camera.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+infraredtemperaturecamera,resolutionheight,"[""spec_camera.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+infraredtemperaturecamera,fps,"[""spec_camera.fps""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,cellsize,"[""spec_camera.pixel_um""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+infraredtemperaturecamera,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,workhumidity,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+infraredtemperaturecamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+infraredtemperaturecamera,measuringrange,"[""spec_camera.measure_min_c"", ""spec_camera.measure_max_c""]",重点复核语义、单位和多值，存疑仅存原文
+infraredtemperaturecamera,temperatureaccuracy,"[""spec_camera.temperature_accuracy_c""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,controllertype,"[""spec_controller.controller_type""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,drivemode,"[""spec_controller.driver_mode""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,pwm,"[""spec_controller.pwm_hz""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,brighteningflicker,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,thoroughfare,"[""spec_controller.channels""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,controltype,"[""spec_controller.control_type""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,luminousdelay,"[""spec_controller.delay_us"", ""spec_controller.delay_op""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,triggermode,"[""spec_controller.trigger_mode""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,linefrequency,"[""spec_controller.line_rate_hz""]",重点复核语义、单位和多值，存疑仅存原文
+lightcontroller,communication,"[""spec_controller.communication""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,suitablelight,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,powerincurrent,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,powerinvoltage,"[""spec_controller.input_min_v"", ""spec_controller.input_max_v""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,poweroutvoltage,"[""spec_controller.output_v""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,poweroutcurrent,"[""spec_controller.total_output_a""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,powerout,"[""spec_controller.total_output_w""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,singlepoweroutcurrent,"[""spec_controller.channel_output_a""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,triggerinput,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,triggeroutput,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,powerinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,controlinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,io,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,lightoutputinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,workhumidity,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,coolingmethod,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,brightnesslevel,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,withstandvoltage,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,impedance,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,antivibration,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,impactresistance,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,standbypower,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,casing,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,authentication,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,wavelength,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,beamdivergence,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,pulsewidth,"[""spec_controller.pulse_width_us""]",核实量纲及条件后写入，不可解析时保留原值
+lightcontroller,viewwidth,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,workdistance,"[""spec_common.extra""]",重点复核语义、单位和多值，存疑仅存原文
+lightcontroller,spotshape,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,laserclass,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+lightcontroller,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+linelight,totallength,"[""spec_light.total_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,worklength,"[""spec_light.active_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+linelight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+linelight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,cellsize,"[""spec_camera.pixel_um""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,resolutionlength,"[""spec_camera.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+linescancamera,resolutionheight,"[""spec_camera.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+linescancamera,lensinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+linescancamera,linefrequency,"[""spec_camera.line_rate_hz""]",重点复核语义、单位和多值，存疑仅存原文
+linescancamera,dynamicrange,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancamera,spectralresponse,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancamera,dataspeed,"[""spec_camera.bandwidth_mbps""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,typicalapplication,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancamera,quantumefficiency,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,color,"[""spec_camera.color""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+linescancamera,snr,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,controllertype,"[""spec_controller.controller_type""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,drivemode,"[""spec_controller.driver_mode""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,pwm,"[""spec_controller.pwm_hz""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,brighteningflicker,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,thoroughfare,"[""spec_controller.channels""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,controltype,"[""spec_controller.control_type""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,luminousdelay,"[""spec_controller.delay_us"", ""spec_controller.delay_op""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,triggermode,"[""spec_controller.trigger_mode""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,linefrequency,"[""spec_controller.line_rate_hz""]",重点复核语义、单位和多值，存疑仅存原文
+linescancontroller,communication,"[""spec_controller.communication""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,suitablelight,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,powerincurrent,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,powerinvoltage,"[""spec_controller.input_min_v"", ""spec_controller.input_max_v""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,poweroutvoltage,"[""spec_controller.output_v""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,poweroutcurrent,"[""spec_controller.total_output_a""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,powerout,"[""spec_controller.total_output_w""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,singlepoweroutcurrent,"[""spec_controller.channel_output_a""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,triggerinput,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,triggeroutput,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,powerinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,controlinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,io,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,lightoutputinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,workhumidity,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,coolingmethod,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,brightnesslevel,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,withstandvoltage,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,impedance,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,antivibration,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,impactresistance,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,standbypower,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,casing,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,authentication,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,wavelength,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,beamdivergence,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,pulsewidth,"[""spec_controller.pulse_width_us""]",核实量纲及条件后写入，不可解析时保留原值
+linescancontroller,viewwidth,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,workdistance,"[""spec_common.extra""]",重点复核语义、单位和多值，存疑仅存原文
+linescancontroller,spotshape,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescancontroller,laserclass,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescanlens,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,focallength,"[""spec_lens.focal_min_mm"", ""spec_lens.focal_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,aperture,"[""spec_lens.aperture_min"", ""spec_lens.aperture_max""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,sensorsize,"[""spec_lens.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlens,resolution,"[""spec_lens.resolution_mp"", ""spec_lens.resolution_lp_mm""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlens,distortion,"[""spec_lens.distortion_pct""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,workdistance,"[""spec_lens.wd_min_mm"", ""spec_lens.wd_max_mm""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlens,interface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,fov,"[""spec_lens.fov_width_mm"", ""spec_lens.fov_height_mm""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlens,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,radius,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescanlens,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,minworkdistance,"[""spec_lens.wd_min_mm""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlens,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,threadedinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,magnification,"[""spec_lens.magnification_min"", ""spec_lens.magnification_max""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlens,common,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+linescanlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+linescanlight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,interface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+linescanlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,focallength,"[""spec_lens.focal_min_mm"", ""spec_lens.focal_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,aperture,"[""spec_lens.aperture_min"", ""spec_lens.aperture_max""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,resolution,"[""spec_lens.resolution_mp"", ""spec_lens.resolution_lp_mm""]",重点复核语义、单位和多值，存疑仅存原文
+macrolens,distortion,"[""spec_lens.distortion_pct""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,workdistance,"[""spec_lens.wd_min_mm"", ""spec_lens.wd_max_mm""]",重点复核语义、单位和多值，存疑仅存原文
+macrolens,interface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,dof,"[""spec_lens.dof_min_mm"", ""spec_lens.dof_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,magnification,"[""spec_lens.magnification_min"", ""spec_lens.magnification_max""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,sensorsize,"[""spec_lens.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+macrolens,special,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+macrolens,fov,"[""spec_lens.fov_width_mm"", ""spec_lens.fov_height_mm""]",重点复核语义、单位和多值，存疑仅存原文
+macrolens,threadedinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+macrolens,common,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+nircamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,spectralrange,"[""spec_camera.spectral_min_nm"", ""spec_camera.spectral_max_nm""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,sensortype,"[""spec_camera.sensor_type""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,resolutionlength,"[""spec_camera.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+nircamera,resolutionheight,"[""spec_camera.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+nircamera,fps,"[""spec_camera.fps""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,advantage,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+nircamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,lensinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+nircamera,cellsize,"[""spec_camera.pixel_um""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+nircamera,measuringrange,"[""spec_camera.measure_min_c"", ""spec_camera.measure_max_c""]",重点复核语义、单位和多值，存疑仅存原文
+nircamera,temperaturesensitivity,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+normalcamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,sensortype,"[""spec_camera.sensor_type""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,sensormodel,"[""spec_camera.sensor_model""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,targetsize,"[""spec_camera.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+normalcamera,cellsize,"[""spec_camera.pixel_um""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,shuttertype,"[""spec_camera.shutter""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,resolutionlength,"[""spec_camera.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+normalcamera,resolutionheight,"[""spec_camera.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+normalcamera,fps,"[""spec_camera.fps""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,exposure,"[""spec_camera.exposure_min_us"", ""spec_camera.exposure_max_us""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,bit,"[""spec_camera.bit_depth""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,color,"[""spec_camera.color""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,lensinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,io,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+normalcamera,triggermode,"[""spec_camera.trigger_mode""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,workhumidity,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+normalcamera,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+normalcamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+normalcamera,threadedinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,focallength,"[""spec_lens.focal_min_mm"", ""spec_lens.focal_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,aperture,"[""spec_lens.aperture_min"", ""spec_lens.aperture_max""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,sensorsize,"[""spec_lens.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+normallens,resolution,"[""spec_lens.resolution_mp"", ""spec_lens.resolution_lp_mm""]",重点复核语义、单位和多值，存疑仅存原文
+normallens,distortion,"[""spec_lens.distortion_pct""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,workdistance,"[""spec_lens.wd_min_mm"", ""spec_lens.wd_max_mm""]",重点复核语义、单位和多值，存疑仅存原文
+normallens,interface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,dof,"[""spec_lens.dof_min_mm"", ""spec_lens.dof_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,fov,"[""spec_lens.fov_width_mm"", ""spec_lens.fov_height_mm""]",重点复核语义、单位和多值，存疑仅存原文
+normallens,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,weight,"[""spec_common.weight_g""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,radius,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+normallens,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,minworkdistance,"[""spec_lens.wd_min_mm""]",重点复核语义、单位和多值，存疑仅存原文
+normallens,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,threadedinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,magnification,"[""spec_lens.magnification_min"", ""spec_lens.magnification_max""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+normallens,common,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+pointlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+pointlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+pointlight,outsideradius,"[""spec_light.outer_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+pointlight,insideradius,"[""spec_light.inner_radius_mm""]",重点复核语义、单位和多值，存疑仅存原文
+pointlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,lightpath,"[""spec_light.optical_path""]",核实量纲及条件后写入，不可解析时保留原值
+pointlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+ringlight,angle,"[""spec_light.angle_deg""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+ringlight,outsidediameter,"[""spec_light.outer_diameter_mm""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,insidediameter,"[""spec_light.inner_diameter_mm""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+ringlight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,resolutionlength,"[""spec_camera.width_px""]",重点复核语义、单位和多值，存疑仅存原文
+smartcamera,resolutionheight,"[""spec_camera.height_px""]",重点复核语义、单位和多值，存疑仅存原文
+smartcamera,fps,"[""spec_camera.fps""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,io,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+smartcamera,cellsize,"[""spec_camera.pixel_um""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,targetsize,"[""spec_camera.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+smartcamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+smartcamera,cpu,"[""spec_camera.cpu""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,memory,"[""spec_camera.memory_text""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,operatingsystem,"[""spec_camera.os_name""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,algorithm,"[""spec_camera.algorithms""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,typicalapplication,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+smartcamera,software,"[""spec_camera.software""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+smartcamera,lensinterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,color,"[""spec_light.color""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+striplight,totallength,"[""spec_light.total_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,worklength,"[""spec_light.active_length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,workwidth,"[""spec_light.active_width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,supportcontroller,"[""spec_light.controller_raw"", ""accessory_relation.target_raw""]",重点复核语义、单位和多值，存疑仅存原文
+striplight,length,"[""spec_common.length_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,width,"[""spec_common.width_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,height,"[""spec_common.height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,terminal,"[""spec_light.terminal""]",核实量纲及条件后写入，不可解析时保留原值
+striplight,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,focallength,"[""spec_lens.focal_min_mm"", ""spec_lens.focal_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,resolution,"[""spec_lens.resolution_mp"", ""spec_lens.resolution_lp_mm""]",重点复核语义、单位和多值，存疑仅存原文
+telecentriclens,distortion,"[""spec_lens.distortion_pct""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,workdistance,"[""spec_lens.wd_min_mm"", ""spec_lens.wd_max_mm""]",重点复核语义、单位和多值，存疑仅存原文
+telecentriclens,interface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,dof,"[""spec_lens.dof_min_mm"", ""spec_lens.dof_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,worktemperature,"[""spec_common.temperature_min_c"", ""spec_common.temperature_max_c""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,magnification,"[""spec_lens.magnification_min"", ""spec_lens.magnification_max""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,sensorsize,"[""spec_lens.sensor_format""]",重点复核语义、单位和多值，存疑仅存原文
+telecentriclens,special,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+telecentriclens,lighttype,"[""spec_lens.light_type""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,aperture,"[""spec_lens.aperture_min"", ""spec_lens.aperture_max""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,telecentricity,"[""spec_lens.telecentricity_deg""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,fov,"[""spec_lens.fov_width_mm"", ""spec_lens.fov_height_mm""]",重点复核语义、单位和多值，存疑仅存原文
+telecentriclens,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+telecentriclens,common,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+threelinescancamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,nearfov,"[""spec_camera3d.near_width_mm"", ""spec_camera3d.near_height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,farfov,"[""spec_camera3d.far_width_mm"", ""spec_camera3d.far_height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,distance,"[""spec_camera3d.center_distance_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,resolutionlength,"[""spec_camera3d.x_resolution_mm""]",重点复核语义、单位和多值，存疑仅存原文
+threelinescancamera,resolutionheight,"[""spec_camera3d.y_resolution_mm""]",重点复核语义、单位和多值，存疑仅存原文
+threelinescancamera,power,"[""spec_common.power_w"", ""spec_common.voltage_v"", ""spec_common.current_a"", ""spec_common.supply_text""]",重点复核语义、单位和多值，存疑仅存原文
+threelinescancamera,linefrequency,"[""spec_camera3d.line_rate_min_hz"", ""spec_camera3d.line_rate_max_hz""]",重点复核语义、单位和多值，存疑仅存原文
+threelinescancamera,datainterface,"[""variant_interface.interface_code""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,detectionspeed,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+threelinescancamera,detectionaccuracy,"[""spec_camera3d.accuracy_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,detectionrange,"[""spec_camera3d.depth_range_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,middlefov,"[""spec_camera3d.mid_width_mm"", ""spec_camera3d.mid_height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threelinescancamera,lasertype,"[""spec_camera3d.laser_type""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,filelink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,manuallink,"[""document.source_path""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,brand,"[""product.brand_id""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,productmodel,"[""product.model_raw""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,imageprinciple,"[""spec_camera3d.principle""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,nearfov,"[""spec_camera3d.near_width_mm"", ""spec_camera3d.near_height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,farfov,"[""spec_camera3d.far_width_mm"", ""spec_camera3d.far_height_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,cd,"[""spec_camera3d.center_distance_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,mr,"[""spec_camera3d.range_min_mm"", ""spec_camera3d.range_max_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,zaccuracy,"[""spec_camera3d.z_accuracy_mm"", ""spec_camera3d.test_distance_mm""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,vdivde,"[""spec_common.extra""]",重点复核语义、单位和多值，存疑仅存原文
+threestructuredcamera,resolutionrgb,"[""spec_camera3d.rgb_width_px"", ""spec_camera3d.rgb_height_px""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,resolutiondepth,"[""spec_camera3d.depth_width_px"", ""spec_camera3d.depth_height_px""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,collecttime,"[""spec_camera3d.capture_min_us"", ""spec_camera3d.capture_max_us""]",重点复核语义、单位和多值，存疑仅存原文
+threestructuredcamera,imagedelay,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+threestructuredcamera,lasertype,"[""spec_camera3d.laser_type""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,laserssafe,"[""spec_camera3d.laser_class""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,datatype,"[""spec_common.extra""]",保留来源列名和原文，另用 spec_value 表达结构化值
+threestructuredcamera,iplevel,"[""spec_common.ip_rating""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,dimension,"[""asset.original_path"", ""variant_asset.asset_id""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,iodrawing,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,electricaldiagram,"[""asset.original_path""]",核实量纲及条件后写入，不可解析时保留原值
+threestructuredcamera,middlefov,"[""spec_camera3d.mid_width_mm"", ""spec_camera3d.mid_height_mm""]",核实量纲及条件后写入，不可解析时保留原值

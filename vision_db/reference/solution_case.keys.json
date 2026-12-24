@@ -1,0 +1,19 @@
+{
+  "case_id": null,
+  "document_id": null,
+  "locator": null,
+  "source_kind": null,
+  "title": null,
+  "industry": null,
+  "workpiece": null,
+  "material": null,
+  "surface": null,
+  "environment": null,
+  "requirements": null,
+  "architecture": null,
+  "workflow": null,
+  "outcome": null,
+  "limitations": null,
+  "redacted": null,
+  "status": null
+}

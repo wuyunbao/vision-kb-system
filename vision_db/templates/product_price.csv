@@ -1,0 +1,1 @@
+price_id,variant_id,customer_ref,customer_sku,price_version,unit,currency,tax_included,tax_rate,unit_price,min_qty,max_qty,pricing_rule_id,valid_from,valid_to,evidence,status,approved_by,approved_at

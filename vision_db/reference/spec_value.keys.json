@@ -1,0 +1,17 @@
+{
+  "batch_id": null,
+  "source_table": null,
+  "record_no": null,
+  "source_field": null,
+  "target_key": null,
+  "raw_value": null,
+  "normalized": null,
+  "value_num": null,
+  "min_num": null,
+  "max_num": null,
+  "comparator": null,
+  "unit": null,
+  "conditions": null,
+  "status": null,
+  "reason": null
+}

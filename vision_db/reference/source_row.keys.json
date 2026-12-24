@@ -1,0 +1,12 @@
+{
+  "batch_id": null,
+  "source_table": null,
+  "source_path": null,
+  "file_sha256": null,
+  "record_no": null,
+  "physical_line": null,
+  "raw_data": null,
+  "disposition": null,
+  "variant_id": null,
+  "reason": null
+}

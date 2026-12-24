@@ -1,0 +1,1 @@
+variant_id,controller_type,driver_mode,channels,pwm_hz,control_type,total_output_w,channel_output_w,output_v,total_output_a,channel_output_a,input_min_v,input_max_v,trigger_mode,external_trigger,delay_us,delay_op,line_rate_hz,pulse_width_us,communication,suitable_light
