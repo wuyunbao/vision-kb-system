@@ -1,0 +1,565 @@
+{
+  "source": "小百科资料/简称术语.xls",
+  "brands_count": 14,
+  "terms_count": 33,
+  "brands": [
+    {
+      "standard_name": "海康威视/hikvision",
+      "source_name": "海康威视",
+      "short_name": "海康",
+      "aliases": [
+        "海康威视",
+        "hikvision",
+        "海康",
+        "hik"
+      ]
+    },
+    {
+      "standard_name": "大华/dahua",
+      "source_name": "大华",
+      "short_name": "DaHua",
+      "aliases": [
+        "大华",
+        "dahua",
+        "DaHua",
+        "大华华睿"
+      ]
+    },
+    {
+      "standard_name": "奥普特/OPT",
+      "source_name": "奥普特",
+      "short_name": "OPT",
+      "aliases": [
+        "奥普特",
+        "OPT"
+      ]
+    },
+    {
+      "standard_name": "梅卡曼德/MechMind",
+      "source_name": "梅卡曼德",
+      "short_name": "梅卡",
+      "aliases": [
+        "梅卡曼德",
+        "MechMind",
+        "梅卡",
+        "Mech Mind",
+        "Mech-Mind"
+      ]
+    },
+    {
+      "standard_name": "巴斯勒/Basler",
+      "source_name": "巴斯勒",
+      "short_name": "Balser",
+      "aliases": [
+        "巴斯勒",
+        "Basler",
+        "Balser"
+      ]
+    },
+    {
+      "standard_name": "深视/SSZN",
+      "source_name": "深视智能",
+      "short_name": "深视",
+      "aliases": [
+        "深视智能",
+        "深视",
+        "SSZN"
+      ]
+    },
+    {
+      "standard_name": "大恒/Daheng",
+      "source_name": "大恒图像",
+      "short_name": "大恒",
+      "aliases": [
+        "大恒图像",
+        "大恒",
+        "Daheng",
+        "DaHeng"
+      ]
+    },
+    {
+      "standard_name": "艾睿/Raythink",
+      "source_name": "艾睿光电",
+      "short_name": "艾睿",
+      "aliases": [
+        "艾睿光电",
+        "艾睿",
+        "Raythink",
+        "睿创燧石",
+        "燧石"
+      ]
+    },
+    {
+      "standard_name": "长步道/CHIOPT",
+      "source_name": "长步道",
+      "short_name": "CHIOPT",
+      "aliases": [
+        "长步道",
+        "CHIOPT"
+      ]
+    },
+    {
+      "standard_name": "奥陶纪/ordovision",
+      "source_name": "奥陶纪光电",
+      "short_name": "奥陶纪",
+      "aliases": [
+        "奥陶纪光电",
+        "奥陶纪",
+        "ordovision",
+        "OTJ"
+      ]
+    },
+    {
+      "standard_name": "视清/coolens",
+      "source_name": "视清科技",
+      "short_name": "视清",
+      "aliases": [
+        "视清科技",
+        "视清",
+        "coolens",
+        "Coolens"
+      ]
+    },
+    {
+      "standard_name": "灿锐/canrill",
+      "source_name": "灿锐光学",
+      "short_name": "灿锐",
+      "aliases": [
+        "灿锐光学",
+        "灿锐",
+        "canrill",
+        "CR"
+      ]
+    },
+    {
+      "standard_name": "纬朗/VLight",
+      "source_name": "纬朗光电",
+      "short_name": "纬朗",
+      "aliases": [
+        "纬朗光电",
+        "纬朗",
+        "VLight",
+        "V-Light"
+      ]
+    },
+    {
+      "standard_name": "嘉励/jiali",
+      "source_name": "嘉励",
+      "short_name": "JiaLi",
+      "aliases": [
+        "嘉励",
+        "jiali",
+        "JiaLi"
+      ]
+    }
+  ],
+  "brand_alias_index": {
+    "海康威视": "海康威视/hikvision",
+    "hikvision": "海康威视/hikvision",
+    "海康": "海康威视/hikvision",
+    "hik": "海康威视/hikvision",
+    "大华": "大华/dahua",
+    "dahua": "大华/dahua",
+    "大华华睿": "大华/dahua",
+    "奥普特": "奥普特/OPT",
+    "opt": "奥普特/OPT",
+    "梅卡曼德": "梅卡曼德/MechMind",
+    "mechmind": "梅卡曼德/MechMind",
+    "梅卡": "梅卡曼德/MechMind",
+    "mech mind": "梅卡曼德/MechMind",
+    "mech-mind": "梅卡曼德/MechMind",
+    "巴斯勒": "巴斯勒/Basler",
+    "basler": "巴斯勒/Basler",
+    "balser": "巴斯勒/Basler",
+    "深视智能": "深视/SSZN",
+    "深视": "深视/SSZN",
+    "sszn": "深视/SSZN",
+    "大恒图像": "大恒/Daheng",
+    "大恒": "大恒/Daheng",
+    "daheng": "大恒/Daheng",
+    "艾睿光电": "艾睿/Raythink",
+    "艾睿": "艾睿/Raythink",
+    "raythink": "艾睿/Raythink",
+    "睿创燧石": "艾睿/Raythink",
+    "燧石": "艾睿/Raythink",
+    "长步道": "长步道/CHIOPT",
+    "chiopt": "长步道/CHIOPT",
+    "奥陶纪光电": "奥陶纪/ordovision",
+    "奥陶纪": "奥陶纪/ordovision",
+    "ordovision": "奥陶纪/ordovision",
+    "otj": "奥陶纪/ordovision",
+    "视清科技": "视清/coolens",
+    "视清": "视清/coolens",
+    "coolens": "视清/coolens",
+    "灿锐光学": "灿锐/canrill",
+    "灿锐": "灿锐/canrill",
+    "canrill": "灿锐/canrill",
+    "cr": "灿锐/canrill",
+    "纬朗光电": "纬朗/VLight",
+    "纬朗": "纬朗/VLight",
+    "vlight": "纬朗/VLight",
+    "v-light": "纬朗/VLight",
+    "嘉励": "嘉励/jiali",
+    "jiali": "嘉励/jiali"
+  },
+  "terms": [
+    {
+      "standard_term": "线阵相机",
+      "aliases": [
+        "线扫相机"
+      ]
+    },
+    {
+      "standard_term": "双目相机",
+      "aliases": [
+        "双目立体视觉",
+        "立体相机"
+      ]
+    },
+    {
+      "standard_term": "红外热像仪",
+      "aliases": [
+        "热成像仪",
+        "红外相机",
+        "测温相机"
+      ]
+    },
+    {
+      "standard_term": "分辨率",
+      "aliases": [
+        "像素"
+      ]
+    },
+    {
+      "standard_term": "帧率",
+      "aliases": [
+        "FPS",
+        "采集帧率"
+      ]
+    },
+    {
+      "standard_term": "曝光时间",
+      "aliases": [
+        "曝光",
+        "积分时间"
+      ]
+    },
+    {
+      "standard_term": "动态范围",
+      "aliases": [
+        "宽动态",
+        "HDR"
+      ]
+    },
+    {
+      "standard_term": "定焦镜头",
+      "aliases": [
+        "普通镜头",
+        "FA镜头"
+      ]
+    },
+    {
+      "standard_term": "视场",
+      "aliases": [
+        "FOV",
+        "视野"
+      ]
+    },
+    {
+      "standard_term": "工作距离",
+      "aliases": [
+        "WD",
+        "拍摄距离"
+      ]
+    },
+    {
+      "standard_term": "景深",
+      "aliases": [
+        "DOF",
+        "景深范围"
+      ]
+    },
+    {
+      "standard_term": "环形光源",
+      "aliases": [
+        "环光",
+        "圆环光",
+        "环形灯"
+      ]
+    },
+    {
+      "standard_term": "条形光源",
+      "aliases": [
+        "条形光",
+        "线光源"
+      ]
+    },
+    {
+      "standard_term": "背光源",
+      "aliases": [
+        "背光",
+        "透射光源"
+      ]
+    },
+    {
+      "standard_term": "同轴光源",
+      "aliases": [
+        "同轴光"
+      ]
+    },
+    {
+      "standard_term": "穹顶光源",
+      "aliases": [
+        "圆顶光",
+        "半球光",
+        "无影光源"
+      ]
+    },
+    {
+      "standard_term": "低角度光源",
+      "aliases": [
+        "暗场光源",
+        "侧光源",
+        "掠射光"
+      ]
+    },
+    {
+      "standard_term": "平行光源",
+      "aliases": [
+        "平行背光",
+        "远心光源"
+      ]
+    },
+    {
+      "standard_term": "频闪",
+      "aliases": [
+        "闪光",
+        "脉冲照明"
+      ]
+    },
+    {
+      "standard_term": "明场 / 暗场",
+      "aliases": [
+        "明视野",
+        "暗视野"
+      ]
+    },
+    {
+      "standard_term": "偏振照明",
+      "aliases": [
+        "偏振光",
+        "正交偏振"
+      ]
+    },
+    {
+      "standard_term": "图像预处理",
+      "aliases": [
+        "前处理",
+        "图像增强"
+      ]
+    },
+    {
+      "standard_term": "滤波",
+      "aliases": [
+        "中值",
+        "高斯",
+        "均值",
+        "双边滤波",
+        "也常称为“降噪”"
+      ]
+    },
+    {
+      "standard_term": "二值化",
+      "aliases": [
+        "阈值分割",
+        "阈值化",
+        "二值处理"
+      ]
+    },
+    {
+      "standard_term": "边缘检测",
+      "aliases": [
+        "找边"
+      ]
+    },
+    {
+      "standard_term": "特征点匹配",
+      "aliases": [
+        "关键点匹配"
+      ]
+    },
+    {
+      "standard_term": "标定",
+      "aliases": [
+        "相机标定",
+        "系统标定",
+        "手眼标定"
+      ]
+    },
+    {
+      "standard_term": "畸变校正",
+      "aliases": [
+        "去畸变",
+        "校正"
+      ]
+    },
+    {
+      "standard_term": "字符识别",
+      "aliases": [
+        "光学字符识别",
+        "OCR"
+      ]
+    },
+    {
+      "standard_term": "读码",
+      "aliases": [
+        "条码识别",
+        "二维码读取",
+        "DPM码读取"
+      ]
+    },
+    {
+      "standard_term": "定位",
+      "aliases": [
+        "对位",
+        "寻边",
+        "找基准",
+        "引导（机器人引导）"
+      ]
+    },
+    {
+      "standard_term": "缺陷检测",
+      "aliases": [
+        "瑕疵检测",
+        "表面检测",
+        "外观检测",
+        "脏污/划伤/缺料检测"
+      ]
+    },
+    {
+      "standard_term": "深度学习",
+      "aliases": [
+        "AI检测",
+        "神经网络",
+        "含分类",
+        "目标检测",
+        "语义分割",
+        "异常检测"
+      ]
+    }
+  ],
+  "term_alias_index": {
+    "线阵相机": "线阵相机",
+    "线扫相机": "线阵相机",
+    "双目相机": "双目相机",
+    "双目立体视觉": "双目相机",
+    "立体相机": "双目相机",
+    "红外热像仪": "红外热像仪",
+    "热成像仪": "红外热像仪",
+    "红外相机": "红外热像仪",
+    "测温相机": "红外热像仪",
+    "分辨率": "分辨率",
+    "像素": "分辨率",
+    "帧率": "帧率",
+    "fps": "帧率",
+    "采集帧率": "帧率",
+    "曝光时间": "曝光时间",
+    "曝光": "曝光时间",
+    "积分时间": "曝光时间",
+    "动态范围": "动态范围",
+    "宽动态": "动态范围",
+    "hdr": "动态范围",
+    "定焦镜头": "定焦镜头",
+    "普通镜头": "定焦镜头",
+    "fa镜头": "定焦镜头",
+    "视场": "视场",
+    "fov": "视场",
+    "视野": "视场",
+    "工作距离": "工作距离",
+    "wd": "工作距离",
+    "拍摄距离": "工作距离",
+    "景深": "景深",
+    "dof": "景深",
+    "景深范围": "景深",
+    "环形光源": "环形光源",
+    "环光": "环形光源",
+    "圆环光": "环形光源",
+    "环形灯": "环形光源",
+    "条形光源": "条形光源",
+    "条形光": "条形光源",
+    "线光源": "条形光源",
+    "背光源": "背光源",
+    "背光": "背光源",
+    "透射光源": "背光源",
+    "同轴光源": "同轴光源",
+    "同轴光": "同轴光源",
+    "穹顶光源": "穹顶光源",
+    "圆顶光": "穹顶光源",
+    "半球光": "穹顶光源",
+    "无影光源": "穹顶光源",
+    "低角度光源": "低角度光源",
+    "暗场光源": "低角度光源",
+    "侧光源": "低角度光源",
+    "掠射光": "低角度光源",
+    "平行光源": "平行光源",
+    "平行背光": "平行光源",
+    "远心光源": "平行光源",
+    "频闪": "频闪",
+    "闪光": "频闪",
+    "脉冲照明": "频闪",
+    "明场 / 暗场": "明场 / 暗场",
+    "明视野": "明场 / 暗场",
+    "暗视野": "明场 / 暗场",
+    "偏振照明": "偏振照明",
+    "偏振光": "偏振照明",
+    "正交偏振": "偏振照明",
+    "图像预处理": "图像预处理",
+    "前处理": "图像预处理",
+    "图像增强": "图像预处理",
+    "滤波": "滤波",
+    "中值": "滤波",
+    "高斯": "滤波",
+    "均值": "滤波",
+    "双边滤波": "滤波",
+    "也常称为“降噪”": "滤波",
+    "二值化": "二值化",
+    "阈值分割": "二值化",
+    "阈值化": "二值化",
+    "二值处理": "二值化",
+    "边缘检测": "边缘检测",
+    "找边": "边缘检测",
+    "特征点匹配": "特征点匹配",
+    "关键点匹配": "特征点匹配",
+    "标定": "标定",
+    "相机标定": "标定",
+    "系统标定": "标定",
+    "手眼标定": "标定",
+    "畸变校正": "畸变校正",
+    "去畸变": "畸变校正",
+    "校正": "畸变校正",
+    "字符识别": "字符识别",
+    "光学字符识别": "字符识别",
+    "ocr": "字符识别",
+    "读码": "读码",
+    "条码识别": "读码",
+    "二维码读取": "读码",
+    "dpm码读取": "读码",
+    "定位": "定位",
+    "对位": "定位",
+    "寻边": "定位",
+    "找基准": "定位",
+    "引导（机器人引导）": "定位",
+    "缺陷检测": "缺陷检测",
+    "瑕疵检测": "缺陷检测",
+    "表面检测": "缺陷检测",
+    "外观检测": "缺陷检测",
+    "脏污/划伤/缺料检测": "缺陷检测",
+    "深度学习": "深度学习",
+    "ai检测": "深度学习",
+    "神经网络": "深度学习",
+    "含分类": "深度学习",
+    "目标检测": "深度学习",
+    "语义分割": "深度学习",
+    "异常检测": "深度学习"
+  }
+}

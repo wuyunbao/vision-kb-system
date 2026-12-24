@@ -1,3 +1,5 @@
+import { useLocalize } from '~/hooks';
+import { ExportButton, ExportPreview } from './ProtectedExport';
 import { memo, useState } from 'react';
 import { useAtom } from 'jotai';
 import {
@@ -18,6 +20,7 @@ import {
 } from './state';
 
 const VisionSolutionPanel = memo(() => {
+  const localize = useLocalize();
   const [solution, setSolution] = useAtom(activeVisionSolutionAtom);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -28,67 +31,66 @@ const VisionSolutionPanel = memo(() => {
   const isInline = solution.kind !== 'solution';
   const isSvg = solution.kind === 'svg';
 
-  const subtitle =
-    solution.kind === 'solution'
-      ? `离线方案书实时预览${solution.generated_at ? ` · ${solution.generated_at}` : ''}`
-      : isSvg
-        ? 'SVG 矢量图形实时渲染预览'
-        : 'HTML 页面实时渲染预览';
+  const PreviewIcon = { solution: FileText, svg: ImageIcon, html: Code2 }[solution.kind];
+  const timestamp = solution.generated_at ? ' · ' + solution.generated_at : '';
+  const subtitle = isInline
+    ? solution.kind.toUpperCase() + ' 实时预览'
+    : '离线方案书实时预览' + timestamp;
 
   return (
     <div
-      className="flex h-full w-full flex-col overflow-hidden border-l border-border-medium bg-surface-primary"
+      className="border-border-medium bg-surface-primary flex h-full w-full flex-col overflow-hidden border-l"
       data-testid="vision-solution-panel"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-medium bg-surface-secondary/70 px-3 py-2.5">
+      <div className="border-border-medium bg-surface-secondary/70 flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-blue-600/10 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400">
-            {solution.kind === 'solution' ? (
-              <FileText className="size-4" />
-            ) : isSvg ? (
-              <ImageIcon className="size-4" />
-            ) : (
-              <Code2 className="size-4" />
-            )}
+          <div className="bg-link/10 text-link flex size-7 shrink-0 items-center justify-center rounded-md">
+            <PreviewIcon className="size-4" />
           </div>
           <div className="min-w-0">
-            <h2
-              className="truncate text-sm font-semibold text-text-primary"
-              title={solution.title}
-            >
+            <h2 className="text-text-primary truncate text-sm font-semibold" title={solution.title}>
               {solution.title}
             </h2>
-            <p className="truncate text-[11px] text-text-secondary">{subtitle}</p>
+            <p className="text-text-secondary text-2xs truncate">{subtitle}</p>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {!isInline && solution.docx_url && (
-            <a
-              href={solution.docx_url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              title="下载 Word 方案书 (.docx)"
-              className="inline-flex items-center gap-1 rounded-md border border-blue-600/30 bg-blue-600/10 px-2 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-600/20 dark:border-blue-400/30 dark:text-blue-300"
+          {solution.exportWarning && (
+            <span role="status" className="text-xs">
+              {solution.exportWarning}
+            </span>
+          )}
+          {!isInline && solution.pptx_url && (
+            <ExportButton
+              href={solution.pptx_url}
+              title="下载 PPT 方案书 (.pptx)"
+              className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
             >
               <FileDown className="size-3.5" />
-              <span className="hidden sm:inline">Word</span>
-            </a>
+              <span className="hidden sm:inline">PPT</span>
+            </ExportButton>
+          )}
+          {!isInline && solution.docx_url && (
+            <ExportButton
+              href={solution.docx_url}
+              title="下载 Word 方案书 (.docx)"
+              className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+            >
+              <FileDown className="size-3.5" />
+              <span className="hidden sm:inline">{localize('com_vision_word_name')}</span>
+            </ExportButton>
           )}
 
           {!isInline && solution.xlsx_url && (
-            <a
+            <ExportButton
               href={solution.xlsx_url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
               title="下载 Excel BOM 表 (.xlsx)"
-              className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-600/10 px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-600/20 dark:border-emerald-400/30 dark:text-emerald-300"
+              className="border-status-success/30 bg-status-success/10 text-status-success hover:bg-status-success/20 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
             >
               <FileSpreadsheet className="size-3.5" />
               <span className="hidden sm:inline">BOM</span>
-            </a>
+            </ExportButton>
           )}
 
           {isInline && (
@@ -96,7 +98,7 @@ const VisionSolutionPanel = memo(() => {
               type="button"
               onClick={() => downloadInlinePreview(solution)}
               title={isSvg ? '下载 SVG (.svg)' : '下载 HTML (.html)'}
-              className="inline-flex items-center gap-1 rounded-md border border-blue-600/30 bg-blue-600/10 px-2 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-600/20 dark:border-blue-400/30 dark:text-blue-300"
+              className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
             >
               <Download className="size-3.5" />
               <span className="hidden sm:inline">{isSvg ? 'SVG' : 'HTML'}</span>
@@ -108,29 +110,27 @@ const VisionSolutionPanel = memo(() => {
             onClick={() => setReloadKey((count) => count + 1)}
             title="刷新预览"
             aria-label="刷新预览"
-            className="inline-flex size-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+            className="text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex size-7 items-center justify-center rounded-md transition-colors"
           >
             <RefreshCw className="size-3.5" />
           </button>
 
           {!isInline && solution.html_url ? (
-            <a
+            <ExportButton
               href={solution.html_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="在新窗口中打开 HTML 方案书"
-              aria-label="在新窗口中打开 HTML 方案书"
-              className="inline-flex size-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              title="下载 HTML 方案书"
+              aria-label="下载 HTML 方案书"
+              className="text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex size-7 items-center justify-center rounded-md transition-colors"
             >
               <ExternalLink className="size-3.5" />
-            </a>
+            </ExportButton>
           ) : (
             <button
               type="button"
               onClick={() => openInlinePreviewInNewTab(solution)}
               title="在新窗口中打开预览"
               aria-label="在新窗口中打开预览"
-              className="inline-flex size-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex size-7 items-center justify-center rounded-md transition-colors"
             >
               <ExternalLink className="size-3.5" />
             </button>
@@ -141,7 +141,7 @@ const VisionSolutionPanel = memo(() => {
             onClick={() => setSolution(null)}
             title="关闭右侧预览栏"
             aria-label="关闭右侧预览栏"
-            className="inline-flex size-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+            className="text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex size-7 items-center justify-center rounded-md transition-colors"
           >
             <X className="size-4" />
           </button>
@@ -158,11 +158,10 @@ const VisionSolutionPanel = memo(() => {
             className="h-full w-full border-0 bg-white"
           />
         ) : (
-          <iframe
+          <ExportPreview
             key={`${solution.html_url}-${reloadKey}`}
             src={solution.html_url}
             title={solution.title}
-            className="h-full w-full border-0 bg-white"
           />
         )}
       </div>

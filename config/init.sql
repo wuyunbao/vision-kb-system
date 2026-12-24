@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     missing_fields JSONB NOT NULL DEFAULT '[]'::jsonb,
     result_summary TEXT,
     solution_json JSONB,
+    solution_category TEXT NOT NULL DEFAULT '未分类',
+    user_email TEXT NOT NULL DEFAULT '',
+    issue_category TEXT NOT NULL DEFAULT '',
+    review_note TEXT NOT NULL DEFAULT '',
     review_status TEXT NOT NULL DEFAULT 'pending'
         CHECK (review_status IN ('pending', 'approved', 'rejected')),
     error_message TEXT
@@ -20,6 +24,23 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_tool_created
     ON audit_logs (tool_name, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_review_status
     ON audit_logs (review_status);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_solution_category
+    ON audit_logs (solution_category);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_user_email
+    ON audit_logs (user_email);
+
+-- 管理员后台维护操作日志（记录权限、权重、词表、分类、复核上传等变更留痕）
+CREATE TABLE IF NOT EXISTS admin_operation_logs (
+    id BIGSERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    operator_email TEXT NOT NULL DEFAULT 'admin',
+    action TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    detail JSONB NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_op_logs_created
+    ON admin_operation_logs (created_at DESC);
 
 -- 最小示例硬件参数表（相机）；后续可扩展镜头、光源、工控机等表
 -- 价格仅允许档位（经济/主流/高端），禁止存储具体金额单价

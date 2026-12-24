@@ -9,6 +9,17 @@ WORKDIR /app
 ARG PIP_INDEX_URL=https://pypi.org/simple
 RUN pip install --no-cache-dir -i "${PIP_INDEX_URL}" --upgrade pip
 
+# 可选 Debian 镜像源（国内/内网环境可传 --build-arg APT_MIRROR=https://mirrors.tuna.tsinghua.edu.cn，留空走官方源）
+ARG APT_MIRROR=
+# SVG → PNG 光栅化（cairosvg 依赖 libcairo/libpango）与 PPT 图示中的中文字体
+RUN if [ -n "${APT_MIRROR}" ]; then \
+        sed -i "s|http://deb.debian.org|${APT_MIRROR%/}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 shared-mime-info fonts-wqy-zenhei \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -i "${PIP_INDEX_URL}" -r requirements.txt
 

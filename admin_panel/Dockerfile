@@ -19,4 +19,4 @@ EXPOSE 8501
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['ADMIN_PANEL_PORT']+'/_stcore/health', timeout=3)" || exit 1
 
-CMD ["sh", "-c", "streamlit run app.py --server.address=0.0.0.0 --server.port=${ADMIN_PANEL_PORT} --server.headless=true"]
+CMD ["sh", "-c", "uvicorn api_server:app --host 0.0.0.0 --port ${ADMIN_PANEL_PORT}"]

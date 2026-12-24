@@ -1,3 +1,5 @@
+import { useLocalize } from '~/hooks';
+import { ExportButton } from './ProtectedExport';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useAtom } from 'jotai';
 import {
@@ -40,51 +42,40 @@ const VisionSolutionCardItem = memo(
     const isInline = solution.kind !== 'solution';
     const isSvg = solution.kind === 'svg';
 
-    const badgeText =
-      solution.kind === 'solution'
-        ? '方案已生成'
-        : isSvg
-          ? 'SVG 实时可预览'
-          : 'HTML 实时可预览';
-
-    const subtitle =
-      solution.kind === 'solution'
-        ? `支持右侧实时预览离线方案书，或一键下载标准 Word / Excel BOM 交付文档${solution.generated_at ? ` · ${solution.generated_at}` : ''}`
-        : isSvg
-          ? '已自动识别模型输出的 SVG 矢量代码，支持右侧实时渲染预览与本地下载'
-          : '已自动识别模型输出的 HTML 页面代码，支持右侧实时渲染预览与本地下载';
+    const localize = useLocalize();
+    const PreviewIcon = { solution: FileText, svg: ImageIcon, html: Code2 }[solution.kind];
+    const badgeText = isInline ? solution.kind.toUpperCase() + ' 实时可预览' : '方案已生成';
+    const previewLabel = isInline ? '右侧实时预览' : '右侧预览方案书';
+    const timestamp = solution.generated_at ? ' · ' + solution.generated_at : '';
+    const subtitle = isInline
+      ? '支持右侧实时预览与本地下载'
+      : '支持右侧预览，可下载已生成的交付文件' + timestamp;
 
     return (
       <div
         className={cn(
           'mt-3 rounded-xl border p-3.5 transition-colors',
           isActive
-            ? 'border-blue-500/60 bg-blue-50/40 dark:border-blue-400/50 dark:bg-blue-950/20'
+            ? 'border-link/60 bg-link/40'
             : 'border-border-medium bg-surface-secondary/70 hover:border-border-heavy',
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2.5">
-            <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-blue-600/10 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400">
-              {solution.kind === 'solution' ? (
-                <FileText className="size-4.5" />
-              ) : isSvg ? (
-                <ImageIcon className="size-4.5" />
-              ) : (
-                <Code2 className="size-4.5" />
-              )}
+            <div className="bg-link/10 text-link mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg">
+              <PreviewIcon className="size-4.5" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-sm font-semibold text-text-primary">
+                <span className="text-text-primary truncate text-sm font-semibold">
                   {solution.title}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="bg-status-success/10 text-2xs text-status-success inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium">
                   <CheckCircle2 className="size-3" />
                   {badgeText}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-text-secondary">{subtitle}</p>
+              <p className="text-text-secondary mt-0.5 text-xs">{subtitle}</p>
             </div>
           </div>
         </div>
@@ -96,54 +87,56 @@ const VisionSolutionCardItem = memo(
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
               isActive
-                ? 'bg-blue-600 text-white hover:bg-blue-700'
-                : 'border border-border-medium bg-surface-primary text-text-primary hover:bg-surface-hover',
+                ? 'bg-surface-inverted text-text-inverted hover:opacity-90'
+                : 'border-border-medium bg-surface-primary text-text-primary hover:bg-surface-hover border',
             )}
           >
             <PanelRightOpen className="size-3.5" />
-            {isActive
-              ? '正在右侧预览'
-              : solution.kind === 'solution'
-                ? '右侧预览方案书'
-                : '右侧实时预览'}
+            {isActive ? '正在右侧预览' : previewLabel}
           </button>
 
-          {!isInline && solution.docx_url && (
-            <a
-              href={solution.docx_url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600/30 bg-blue-600/10 px-3 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-600/20 dark:border-blue-400/30 dark:text-blue-300"
+          {solution.exportWarning && (
+            <span role="status" className="text-xs">
+              {solution.exportWarning}
+            </span>
+          )}
+          {!isInline && solution.pptx_url && (
+            <ExportButton
+              href={solution.pptx_url}
+              className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
             >
               <FileDown className="size-3.5" />
-              下载 Word (.docx)
-            </a>
+              {localize('com_vision_ppt')}
+            </ExportButton>
+          )}
+          {!isInline && solution.docx_url && (
+            <ExportButton
+              href={solution.docx_url}
+              className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
+            >
+              <FileDown className="size-3.5" />
+              {localize('com_vision_word')}
+            </ExportButton>
           )}
 
           {!isInline && solution.xlsx_url && (
-            <a
+            <ExportButton
               href={solution.xlsx_url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600/30 bg-emerald-600/10 px-3 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-600/20 dark:border-emerald-400/30 dark:text-emerald-300"
+              className="border-status-success/30 bg-status-success/10 text-status-success hover:bg-status-success/20 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
             >
               <FileSpreadsheet className="size-3.5" />
-              下载 BOM (.xlsx)
-            </a>
+              {localize('com_vision_bom')}
+            </ExportButton>
           )}
 
           {!isInline && solution.html_url && (
-            <a
+            <ExportButton
               href={solution.html_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-medium bg-surface-primary px-2.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="border-border-medium bg-surface-primary text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors"
             >
               <ExternalLink className="size-3.5" />
-              新窗口打开 HTML
-            </a>
+              {localize('com_vision_html')}
+            </ExportButton>
           )}
 
           {isInline && (
@@ -151,7 +144,7 @@ const VisionSolutionCardItem = memo(
               <button
                 type="button"
                 onClick={() => downloadInlinePreview(solution)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600/30 bg-blue-600/10 px-3 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-600/20 dark:border-blue-400/30 dark:text-blue-300"
+                className="border-link/30 bg-link/10 text-link hover:bg-link/20 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors"
               >
                 <Download className="size-3.5" />
                 {isSvg ? '下载 SVG (.svg)' : '下载 HTML (.html)'}
@@ -159,10 +152,10 @@ const VisionSolutionCardItem = memo(
               <button
                 type="button"
                 onClick={() => openInlinePreviewInNewTab(solution)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border-medium bg-surface-primary px-2.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                className="border-border-medium bg-surface-primary text-text-secondary hover:bg-surface-hover hover:text-text-primary inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors"
               >
                 <ExternalLink className="size-3.5" />
-                新窗口打开
+                {localize('com_vision_open')}
               </button>
             </>
           )}

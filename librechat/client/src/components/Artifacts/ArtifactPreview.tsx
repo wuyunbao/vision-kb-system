@@ -8,7 +8,9 @@ import type { SandpackStartupConfig } from '~/utils/artifacts';
 import type { ArtifactFiles } from '~/common';
 import { sharedFiles, buildSandpackOptions } from '~/utils/artifacts';
 
-function extractStaticHtml(files: ArtifactFiles): string | null {
+function extractStaticHtml(
+  files: Record<string, string | { code: string } | undefined>,
+): string | null {
   const entry = files['index.html'] ?? files['/index.html'];
   if (typeof entry === 'string') {
     return entry;

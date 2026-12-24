@@ -13,22 +13,8 @@ from typing import Any
 
 from sqlalchemy import Engine, bindparam, text
 
-ALLOWED_BRANDS: tuple[str, ...] = (
-    "海康机器人/Hikrobot",
-    "华睿科技/Huaray",
-    "大恒图像/Daheng",
-    "巴斯勒/Basler",
-    "康耐视/Cognex",
-    "基恩士/Keyence",
-    "索尼/Sony",
-    "映美精/TheImagingSource",
-    "长步道/Chiopt",
-    "奥普特/Opt",
-    "东正光学/Dongzheng",
-    "施耐德/Schneider",
-    "普密斯/Pomeas",
-    "康视达/CST",
-)
+from published_catalog import PUBLISHED_SQL
+from brand_catalog import ALLOWED_BRANDS, canonical_brand
 ALLOWED_PRICE_TIERS: tuple[str, ...] = ("经济", "主流", "高端")
 NOT_FOUND_MESSAGE = "参数库未收录"
 
@@ -44,6 +30,9 @@ class HardwareQuery:
     price_tier: str | None = None
     keyword: str | None = None
     limit: int = 5
+    min_resolution_h: int | None = None
+    locked_w: int | None = None
+    locked_h: int | None = None
     weights: dict[str, float] = field(
         default_factory=lambda: {"resolution": 0.4, "fps": 0.2, "price": 0.2, "compat": 0.2}
     )
@@ -89,7 +78,7 @@ class SelectionResult:
 
 def validate_query(query: HardwareQuery) -> str | None:
     """校验查询条件是否违反品牌/价格档位护栏。"""
-    if query.brand is not None and query.brand not in ALLOWED_BRANDS:
+    if query.brand is not None and not canonical_brand(query.brand):
         return f"品牌不在标准品牌库中，仅支持 14 个标准品牌（格式：中文名/英文名）"
     if query.price_tier is not None and query.price_tier not in ALLOWED_PRICE_TIERS:
         return "价格档位仅支持：经济 / 主流 / 高端"
@@ -98,20 +87,25 @@ def validate_query(query: HardwareQuery) -> str | None:
     return None
 
 
-def _build_sql(query: HardwareQuery) -> tuple[str, dict[str, Any]]:
+def _build_sql(query: HardwareQuery, published: bool = False) -> tuple[str, dict[str, Any]]:
     clauses = ["1 = 1"]
     params: dict[str, Any] = {}
     if query.category:
-        clauses.append("category = :category")
+        clauses.append("(category = :category OR category_id = :category)" if published else "category = :category")
         params["category"] = query.category
     if query.brand:
         clauses.append("brand = :brand")
-        params["brand"] = query.brand
+        params["brand"] = canonical_brand(query.brand)
     if query.min_resolution_w is not None:
         clauses.append("resolution_w >= :min_resolution_w")
         params["min_resolution_w"] = query.min_resolution_w
+    for column, key, operator in (("resolution_h", "min_resolution_h", ">="),
+                                  ("resolution_w", "locked_w", "="), ("resolution_h", "locked_h", "=")):
+        if getattr(query, key) is not None:
+            clauses.append(f"{column} {operator} :{key}")
+            params[key] = getattr(query, key)
     if query.interface:
-        clauses.append("interface = :interface")
+        clauses.append("lower(:interface) = ANY(string_to_array(lower(interface), ', '))")
         params["interface"] = query.interface
     if query.price_tier:
         clauses.append("price_tier = :price_tier")
@@ -123,7 +117,8 @@ def _build_sql(query: HardwareQuery) -> tuple[str, dict[str, Any]]:
     params["allowed_brands"] = list(ALLOWED_BRANDS)
     safe_limit = max(1, min(int(query.limit), 50))
     params["limit"] = safe_limit
-    sql = "SELECT * FROM hardware_cameras WHERE " + " AND ".join(clauses) + " ORDER BY id LIMIT :limit"
+    source = PUBLISHED_SQL + "SELECT * FROM published" if published else "SELECT * FROM hardware_cameras"
+    sql = source + " WHERE " + " AND ".join(clauses) + " ORDER BY id LIMIT :limit"
     return sql, params
 
 
@@ -194,10 +189,11 @@ def query_hardware(engine: Engine, query: HardwareQuery) -> SelectionResult:
     active_weights = _load_db_weights(engine, query.weights)
     effective_query = HardwareQuery(**{**asdict(query), "weights": active_weights})
 
-    sql, params = _build_sql(effective_query)
-    statement = text(sql).bindparams(bindparam("allowed_brands", expanding=True))
     try:
         with engine.connect() as conn:
+            published = conn.scalar(text("SELECT to_regnamespace('vision') IS NOT NULL"))
+            sql, params = _build_sql(effective_query, published)
+            statement = text(sql).bindparams(bindparam("allowed_brands", expanding=True))
             rows = conn.execute(statement, params).fetchall()
     except Exception:
         return SelectionResult(status="error", message="硬件参数库查询失败，请检查数据库连接或表结构")

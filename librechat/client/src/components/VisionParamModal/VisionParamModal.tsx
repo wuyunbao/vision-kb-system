@@ -4,90 +4,84 @@ import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@
 import { Button, TooltipAnchor, DIALOG_SCRIM_CLASS } from '@librechat/client';
 import { useChatFormContext } from '~/Providers';
 import { cn } from '~/utils';
+import {
+  BRAND_OPTIONS,
+  EMPTY_FORM_STATE,
+  EXAMPLE_2D_STATE,
+  GEOMETRY_OPTIONS,
+  MATERIAL_OPTIONS,
+  MODE_OPTIONS,
+  TASK_CATEGORY_OPTIONS,
+  TIER_OPTIONS,
+  VISION_QUICK_SCENARIOS,
+  type QuickScenario,
+  type VisionFormState,
+  type VisionSceneMode,
+  validateVisionForm,
+} from './constants';
 
-export type VisionSceneMode = '2d_area' | 'linescan' | '3d_profile' | 'multi_station';
+export { VISION_QUICK_SCENARIOS, type QuickScenario, type VisionSceneMode };
 
-export interface QuickScenario {
-  label: string;
-  tag: string;
-  prompt: string;
+function buildPromptLines(state: VisionFormState): string[] {
+  const modeLabel = MODE_OPTIONS.find((item) => item.value === state.mode)?.label ?? state.mode;
+  const geomLabel = GEOMETRY_OPTIONS.find((item) => item.value === state.geometry)?.label ?? state.geometry;
+  const matLabel = MATERIAL_OPTIONS.find((item) => item.value === state.material)?.label ?? state.material;
+  const is3d = state.mode === '3d_profile';
+
+  return [
+    '请为以下机器视觉需求进行参数核对（如有缺项请先向我追问）、光学参数计算、14 品牌库内选型并生成离线视觉方案书：',
+    `- 方案形态：${modeLabel}`,
+    `- 检测任务类型：${state.categories.join('、')}`,
+    `- 工件几何外形：${geomLabel}`,
+    `- 产品材质与表面状态：${matLabel}${state.isMirror ? '（存在镜面反光效果）' : ''}`,
+    state.color.trim() ? `- 工件颜色：${state.color.trim()}` : '',
+    state.dimensionsMm.trim()
+      ? `- ${is3d ? '搜索范围/产品尺寸 (长×宽×高 mm)' : '视野/检测区域 (长×宽 mm)'}：${state.dimensionsMm.trim()}`
+      : '',
+    state.accuracyMm.trim()
+      ? `- ${state.useSubpixel ? '定位/测量精度要求（启用图像亚像素拟合）' : is3d ? '定位/测量精度要求' : '最小缺陷/精度要求'}：${state.accuracyMm.trim()} mm`
+      : '',
+    state.motionSpeedMs.trim()
+      ? `- 检测时工件运动速度：${state.motionSpeedMs.trim()} m/s${state.motionSpeedMs.trim() === '0' ? '（静止工况）' : ''}`
+      : '',
+    state.taktRate.trim() ? `- 检测/工作节拍：${state.taktRate.trim()}` : '',
+    state.minClearanceMm.trim() ? `- 避让距离（最小安装高度）：${state.minClearanceMm.trim()} mm` : '',
+    state.maxWdMm.trim() ? `- 最大工作距离限制：${state.maxWdMm.trim()} mm` : '',
+    state.brand !== '不限' ? `- 品牌偏好：${state.brand}` : '',
+    state.priceTier !== '不限' ? `- 价格档位偏好：${state.priceTier}` : '',
+    state.extraNotes.trim() ? `- 补充要求：${state.extraNotes.trim()}` : '',
+  ].filter(Boolean);
 }
-
-export const VISION_QUICK_SCENARIOS: QuickScenario[] = [
-  {
-    label: '2D 表面缺陷选型',
-    tag: '2D 面阵',
-    prompt:
-      '需要设计一套 2D 金属外壳表面划痕检测方案：视场 FOV=120mm，最小缺陷 0.15mm，工作距离约 300mm，节拍 1.5 秒/件，主流价格档位，请计算光学参数、推荐相机/镜头/光源并生成方案书。',
-  },
-  {
-    label: '刹车盘多工位复合方案',
-    tag: '多工位',
-    prompt:
-      '针对汽车刹车盘检测：端面需要定位+表面缺陷检测+孔位位置度测量（公差 0.05mm，采用图像亚像素拟合避免分辨率虚高），圆周侧面需要旋转线扫检测划痕。请输出多工位复合选型方案与总 BOM。',
-  },
-  {
-    label: '轴棒旋转线扫选型',
-    tag: '线阵旋转',
-    prompt:
-      '电机金属轴棒圆柱外表面缺陷检测（直径 40mm、长度 120mm，最小缺陷 0.1mm），拟采用旋转机构+线阵相机+线光源方案，请完成光学计算与硬件选型推荐。',
-  },
-  {
-    label: '常见视觉故障排查',
-    tag: '故障诊断',
-    prompt:
-      '海康威视 GigE 面阵工业相机在产线运行中偶发丢帧，且金属表面反光导致划痕对比度不足，请结合知识库给出排查步骤与打光改进建议。',
-  },
-];
-
-const GEOMETRY_OPTIONS = [
-  { value: 'flat_specular', label: '平面/高反光金属或玻璃' },
-  { value: 'cylinder_shaft', label: '轴棒/圆柱类（旋转线扫）' },
-  { value: 'disc_ring_hybrid', label: '盘环/刹车盘类（端面面阵+圆周线阵）' },
-  { value: 'multi_face_box', label: '多面箱体/壳体（多相机正交）' },
-  { value: 'continuous_web', label: '大幅面连续卷材/薄膜' },
-  { value: '3d_height_profile', label: '3D 高度/焊锡/平面度' },
-];
-
-const MODE_OPTIONS: Array<{ value: VisionSceneMode; label: string }> = [
-  { value: '2d_area', label: '2D 面阵检测/测量' },
-  { value: 'linescan', label: '线阵/旋转线扫' },
-  { value: '3d_profile', label: '3D 轮廓与定位' },
-  { value: 'multi_station', label: '多工位复合方案' },
-];
-
-const TIER_OPTIONS = ['不限', '经济', '主流', '高端'];
 
 function VisionParamModal() {
   const methods = useChatFormContext();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<VisionSceneMode>('2d_area');
-  const [geometry, setGeometry] = useState('flat_specular');
-  const [fovMm, setFovMm] = useState('120');
-  const [minDefectMm, setMinDefectMm] = useState('0.15');
-  const [wdMm, setWdMm] = useState('300');
-  const [taktOrSpeed, setTaktOrSpeed] = useState('1.5 秒/件');
-  const [priceTier, setPriceTier] = useState('主流');
-  const [useSubpixel, setUseSubpixel] = useState(false);
-  const [extraNotes, setExtraNotes] = useState('');
+  const [form, setForm] = useState<VisionFormState>(EMPTY_FORM_STATE);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const updateField = <K extends keyof VisionFormState>(key: K, value: VisionFormState[K]) => {
+    setErrorMsg(null);
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const toggleCategory = (cat: string) => {
+    setErrorMsg(null);
+    setForm((prev) => {
+      const exists = prev.categories.includes(cat);
+      const next = exists
+        ? prev.categories.filter((c) => c !== cat)
+        : [...prev.categories, cat];
+      return { ...prev, categories: next };
+    });
+  };
 
   const handleApply = () => {
-    const modeLabel = MODE_OPTIONS.find((item) => item.value === mode)?.label ?? mode;
-    const geomLabel = GEOMETRY_OPTIONS.find((item) => item.value === geometry)?.label ?? geometry;
-    const lines = [
-      `请为以下机器视觉需求进行确定性光学计算、14 品牌库内硬件选型并生成离线视觉方案书：`,
-      `- 方案形态：${modeLabel}`,
-      `- 工件几何外形：${geomLabel}`,
-      fovMm.trim() ? `- 视场尺寸 (FOV)：${fovMm.trim()} mm` : '',
-      minDefectMm.trim()
-        ? `- ${useSubpixel ? '位置度/测量公差（启用图像边缘/圆心亚像素拟合模式）' : '最小缺陷尺寸'}：${minDefectMm.trim()} mm`
-        : '',
-      wdMm.trim() ? `- 工作距离 (WD)：${wdMm.trim()} mm` : '',
-      taktOrSpeed.trim() ? `- 节拍 / 产线速度：${taktOrSpeed.trim()}` : '',
-      priceTier !== '不限' ? `- 价格档位偏好：${priceTier}` : '',
-      extraNotes.trim() ? `- 补充要求：${extraNotes.trim()}` : '',
-    ].filter(Boolean);
-
+    const err = validateVisionForm(form);
+    if (err) {
+      setErrorMsg(err);
+      return;
+    }
+    const lines = buildPromptLines(form);
     methods.setValue('text', lines.join('\n'), { shouldValidate: true, shouldDirty: true });
     setOpen(false);
     requestAnimationFrame(() => {
@@ -95,6 +89,8 @@ function VisionParamModal() {
       textarea?.focus();
     });
   };
+
+  const is3d = form.mode === '3d_profile';
 
   return (
     <>
@@ -134,11 +130,16 @@ function VisionParamModal() {
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <DialogPanel className="bg-surface-dialog border-border-light text-text-primary w-full max-w-lg rounded-2xl border p-5 shadow-2xl">
+              <DialogPanel className="bg-surface-dialog border-border-light text-text-primary max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border p-5 shadow-2xl">
                 <div className="border-border-light mb-4 flex items-center justify-between border-b pb-3">
-                  <DialogTitle className="text-base font-semibold">
-                    2D / 3D 机器视觉参数快捷录入
-                  </DialogTitle>
+                  <div>
+                    <DialogTitle className="text-base font-semibold">
+                      2D / 3D 机器视觉需求参数录入
+                    </DialogTitle>
+                    <p className="text-text-secondary mt-0.5 text-xs">
+                      未填写的参数留空即可，助手会在对话中向您追问确认；严禁自动填充默认值。
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
@@ -154,15 +155,15 @@ function VisionParamModal() {
                     <label className="text-text-secondary mb-1.5 block text-xs font-medium">
                       方案形态
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {MODE_OPTIONS.map((opt) => (
                         <button
                           key={opt.value}
                           type="button"
-                          onClick={() => setMode(opt.value)}
+                          onClick={() => updateField('mode', opt.value)}
                           className={cn(
-                            'rounded-lg border px-3 py-1.5 text-left text-xs font-medium transition-colors',
-                            mode === opt.value
+                            'rounded-lg border px-2.5 py-1.5 text-center text-xs font-medium transition-colors',
+                            form.mode === opt.value
                               ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
                               : 'border-border-light bg-surface-secondary text-text-primary hover:bg-surface-hover',
                           )}
@@ -174,124 +175,264 @@ function VisionParamModal() {
                   </div>
 
                   <div>
-                    <label className="text-text-secondary mb-1 block text-xs font-medium">
-                      工件几何外形（用于自动匹配运动与光路拓扑）
+                    <label className="text-text-secondary mb-1.5 block text-xs font-medium">
+                      检测任务类型（可多选，用于组合调用技能）
                     </label>
-                    <select
-                      value={geometry}
-                      onChange={(e) => setGeometry(e.target.value)}
-                      className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-2 text-xs"
-                    >
-                      {GEOMETRY_OPTIONS.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        视场 FOV (mm)
-                      </label>
-                      <input
-                        type="text"
-                        value={fovMm}
-                        onChange={(e) => setFovMm(e.target.value)}
-                        placeholder="如 120 或 120x80"
-                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        {useSubpixel ? '位置度/测量公差 (mm)' : '最小缺陷尺寸 (mm)'}
-                      </label>
-                      <input
-                        type="text"
-                        value={minDefectMm}
-                        onChange={(e) => setMinDefectMm(e.target.value)}
-                        placeholder="如 0.15"
-                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        工作距离 WD (mm)
-                      </label>
-                      <input
-                        type="text"
-                        value={wdMm}
-                        onChange={(e) => setWdMm(e.target.value)}
-                        placeholder="如 300"
-                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        节拍 / 产线速度
-                      </label>
-                      <input
-                        type="text"
-                        value={taktOrSpeed}
-                        onChange={(e) => setTaktOrSpeed(e.target.value)}
-                        placeholder="如 1.5 秒/件 或 600 mm/s"
-                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
-                      />
+                    <div className="flex flex-wrap gap-2">
+                      {TASK_CATEGORY_OPTIONS.map((cat) => {
+                        const active = form.categories.includes(cat);
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => toggleCategory(cat)}
+                            className={cn(
+                              'rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                              active
+                                ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                                : 'border-border-light bg-surface-secondary text-text-secondary hover:bg-surface-hover',
+                            )}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        checked={useSubpixel}
-                        onChange={(e) => setUseSubpixel(e.target.checked)}
-                        className="rounded"
-                      />
-                      <span>位置度/尺寸采用图像亚像素拟合计算</span>
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-text-secondary text-xs">价格档位：</span>
-                      {TIER_OPTIONS.map((tier) => (
-                        <button
-                          key={tier}
-                          type="button"
-                          onClick={() => setPriceTier(tier)}
-                          className={cn(
-                            'rounded-md border px-2 py-0.5 text-xs transition-colors',
-                            priceTier === tier
-                              ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                              : 'border-border-light bg-surface-secondary text-text-secondary',
-                          )}
-                        >
-                          {tier}
-                        </button>
-                      ))}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        工件几何外形
+                      </label>
+                      <select
+                        value={form.geometry}
+                        onChange={(e) => updateField('geometry', e.target.value)}
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                      >
+                        {GEOMETRY_OPTIONS.map((item) => (
+                          <option key={item.value} value={item.value}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        产品材质
+                      </label>
+                      <select
+                        value={form.material}
+                        onChange={(e) => updateField('material', e.target.value)}
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                      >
+                        {MATERIAL_OPTIONS.map((item) => (
+                          <option key={item.value} value={item.value}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        工件颜色（影响光源波长）
+                      </label>
+                      <input
+                        type="text"
+                        value={form.color}
+                        onChange={(e) => updateField('color', e.target.value)}
+                        placeholder="如 银白 / 黑色 / 透明"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        {is3d ? '搜索范围 / 产品尺寸 (长×宽×高 mm)' : '视野 / 检测区域 (长×宽 mm)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={form.dimensionsMm}
+                        onChange={(e) => updateField('dimensionsMm', e.target.value)}
+                        placeholder={is3d ? '如 300 × 200 × 100' : '如 120 × 80 或 120'}
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        {form.useSubpixel
+                          ? '定位/测量公差 (mm，支持 ±0.05)'
+                          : is3d
+                            ? '定位/测量精度要求 (mm)'
+                            : '最小缺陷 / 特征分辨要求 (mm)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={form.accuracyMm}
+                        onChange={(e) => updateField('accuracyMm', e.target.value)}
+                        placeholder="如 0.15 或 ±0.05"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        检测时工件运动速度 (m/s，静止填 0)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.motionSpeedMs}
+                        onChange={(e) => updateField('motionSpeedMs', e.target.value)}
+                        placeholder="如 0（静止）或 0.5（运动）"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        工作 / 检测节拍
+                      </label>
+                      <input
+                        type="text"
+                        value={form.taktRate}
+                        onChange={(e) => updateField('taktRate', e.target.value)}
+                        placeholder="如 40 pcs/min 或 1.5 秒/件"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        避让距离 / 最小安装高度 (mm)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.minClearanceMm}
+                        onChange={(e) => updateField('minClearanceMm', e.target.value)}
+                        placeholder="不限留空或填 -1，如 150"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        最大工作距离限制 (mm)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.maxWdMm}
+                        onChange={(e) => updateField('maxWdMm', e.target.value)}
+                        placeholder="不限留空或填 -1，如 400"
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={form.isMirror}
+                          onChange={(e) => updateField('isMirror', e.target.checked)}
+                          className="rounded"
+                        />
+                        <span>存在镜面/高反光</span>
+                      </label>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={form.useSubpixel}
+                          onChange={(e) => updateField('useSubpixel', e.target.checked)}
+                          className="rounded"
+                        />
+                        <span>亚像素边缘/圆心拟合</span>
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-text-secondary text-xs">品牌：</span>
+                      <select
+                        value={form.brand}
+                        onChange={(e) => updateField('brand', e.target.value)}
+                        className="border-border-light bg-surface-secondary text-text-primary rounded-md border px-2 py-0.5 text-xs"
+                      >
+                        {BRAND_OPTIONS.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-text-secondary text-xs">价格档位：</span>
+                    {TIER_OPTIONS.map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        onClick={() => updateField('priceTier', tier)}
+                        className={cn(
+                          'rounded-md border px-2 py-0.5 text-xs transition-colors',
+                          form.priceTier === tier
+                            ? 'border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                            : 'border-border-light bg-surface-secondary text-text-secondary',
+                        )}
+                      >
+                        {tier}
+                      </button>
+                    ))}
                   </div>
 
                   <div>
                     <label className="text-text-secondary mb-1 block text-xs font-medium">
-                      补充说明（可选：多工位要求、品牌偏好、现场环境光等）
+                      补充说明（可选：多工位要求、防护等级、环境光等）
                     </label>
                     <textarea
                       rows={2}
-                      value={extraNotes}
-                      onChange={(e) => setExtraNotes(e.target.value)}
-                      placeholder="例如：需同时包含定位与表面划痕检测，优先海康威视或奥普特"
+                      value={form.extraNotes}
+                      onChange={(e) => updateField('extraNotes', e.target.value)}
+                      placeholder="例如：需同时输出端面定位与圆周划痕检测方案"
                       className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
                     />
                   </div>
+
+                  {errorMsg && (
+                    <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                      {errorMsg}
+                    </div>
+                  )}
                 </div>
 
-                <div className="mt-5 flex justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-                    取消
-                  </Button>
-                  <Button variant="default" size="sm" onClick={handleApply}>
-                    一键填入提问
-                  </Button>
+                <div className="mt-5 flex items-center justify-between gap-2">
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setForm(EXAMPLE_2D_STATE);
+                      }}
+                    >
+                      填入示例
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setForm(EMPTY_FORM_STATE);
+                      }}
+                    >
+                      清空
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
+                      取消
+                    </Button>
+                    <Button variant="default" size="sm" onClick={handleApply}>
+                      一键填入提问
+                    </Button>
+                  </div>
                 </div>
               </DialogPanel>
             </TransitionChild>
