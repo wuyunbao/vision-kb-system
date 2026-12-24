@@ -1,0 +1,1 @@
+variant_id,width_px,height_px,pixel_um,sensor_format,sensor_model,sensor_type,sensor_width_mm,sensor_height_mm,fps,line_rate_hz,shutter,bit_depth,exposure_min_us,exposure_max_us,color,trigger_mode,bandwidth_mbps,spectral_min_nm,spectral_max_nm,measure_min_c,measure_max_c,temperature_accuracy_c,cpu,memory_text,os_name,algorithms,software

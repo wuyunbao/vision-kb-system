@@ -142,7 +142,10 @@ services:
       CHUNK_TOKEN_SIZE: "${CHUNK_TOKEN_SIZE:-700}"
       CHUNK_OVERLAP_TOKEN_SIZE: "${CHUNK_OVERLAP_TOKEN_SIZE:-100}"
       LIGHTRAG_API_KEY: "${LIGHTRAG_API_KEY}"
+      TERMINOLOGY_PATH: /app/config/terminology_mapping.json
     volumes:
+      - ./config/terminology_mapping.json:/app/config/terminology_mapping.json:ro
+      - ./mcp_server/brand_catalog.py:/app/brand_catalog.py:ro
       - ./volumes/lightrag/rag_storage:/app/data/rag_storage
       - ./volumes/lightrag/inputs:/app/data/inputs
     depends_on:
@@ -196,8 +199,19 @@ services:
       EXPORT_DIR: /app/exports
       MCP_HOST: 0.0.0.0
       MCP_PORT: "8000"
+      MCP_API_KEY: "${MCP_API_KEY:-}"
+      VISION_MCP_IDENTITY_KEY: "${VISION_MCP_IDENTITY_KEY:-}"
+      LIBRECHAT_INTERNAL_URL: "http://librechat:${LIBRECHAT_PORT}"
+      MONGO_URI: mongodb://librechat-mongodb:27017/LibreChat
+      LLM_BASE_URL: "${LLM_BASE_URL}"
+      LLM_API_KEY: "${LLM_API_KEY}"
+      LLM_MODEL: "${LLM_MODEL}"
+      SKILLS_DIR: /app/skills
+      TERMINOLOGY_PATH: /app/config/terminology_mapping.json
     volumes:
       - ./exports:/app/exports
+      - ./skills:/app/skills:ro
+      - ./config/terminology_mapping.json:/app/config/terminology_mapping.json:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -223,6 +237,14 @@ services:
       LIGHTRAG_TIMEOUT_SECONDS: "${LIGHTRAG_TIMEOUT_SECONDS}"
       ADMIN_PANEL_TITLE: "${ADMIN_PANEL_TITLE}"
       ADMIN_PANEL_PORT: "${ADMIN_PANEL_PORT}"
+      MONGO_URI: mongodb://librechat-mongodb:27017/LibreChat
+      LIBRECHAT_INTERNAL_URL: "http://librechat:${LIBRECHAT_PORT}"
+      TERMINOLOGY_PATH: /app/config/terminology_mapping.json
+      SKILLS_DIR: /app/skills
+      ADMIN_AUTH_REQUIRED: "${ADMIN_AUTH_REQUIRED:-true}"
+    volumes:
+      - ./config/terminology_mapping.json:/app/config/terminology_mapping.json
+      - ./skills:/app/skills
     depends_on:
       postgres:
         condition: service_healthy

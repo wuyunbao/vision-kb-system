@@ -1,0 +1,20 @@
+{
+  "rule_id": null,
+  "version": null,
+  "rule_type": null,
+  "subject_type": null,
+  "object_type": null,
+  "scenario": null,
+  "lhs": null,
+  "operator": null,
+  "rhs": null,
+  "threshold": null,
+  "unit": null,
+  "conditions": null,
+  "missing_action": null,
+  "description": null,
+  "evidence": null,
+  "status": null,
+  "reviewed_by": null,
+  "reviewed_at": null
+}

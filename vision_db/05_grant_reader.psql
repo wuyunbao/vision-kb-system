@@ -1,0 +1,10 @@
+-- 管理员在 PostgreSQL 16 使用 psql -v reader=现有专用只读角色 -f 05_grant_reader.psql
+-- 不创建账号，不分配口令。角色不得继承库主、写入或基础表读取权限。
+BEGIN;
+GRANT USAGE ON SCHEMA vision TO :"reader";
+GRANT SELECT ON vision.v_catalog,vision.v_specs,vision.v_interfaces,
+ vision.v_dimensions,vision.v_chunks,vision.v_chunk_sources,
+ vision.v_chunk_images,vision.v_chunk_image_sources,vision.v_cases,
+ vision.v_case_chunks,vision.v_case_images,vision.v_case_image_sources,
+ vision.v_image_info,vision.v_verified_accessories,vision.v_active_rules TO :"reader";
+COMMIT;

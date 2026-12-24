@@ -45,6 +45,11 @@ const loadInsightsView = () =>
     Component: m.default,
   }));
 
+const loadAdminPanelView = () =>
+  importWithRecovery(() => import('~/components/VisionBrand/AdminPanelPage')).then((m) => ({
+    Component: m.default,
+  }));
+
 const loadProjectsView = () =>
   importWithRecovery(() => import('~/components/Projects')).then((m) => ({
     Component: m.ProjectsView,
@@ -190,6 +195,10 @@ export const router = createBrowserRouter(
                 {
                   path: 'insights',
                   lazy: loadInsightsView,
+                },
+                {
+                  path: 'admin',
+                  lazy: loadAdminPanelView,
                 },
                 {
                   path: 'skills/new',

@@ -1,0 +1,32 @@
+"""只读适配 v1.1 视图。未审核、不可订购和非精确型号由 v_catalog 排除。"""
+
+PUBLISHED_SQL = """
+WITH published AS (
+ SELECT c.variant_id AS id, c.name_zh || '/' || c.name_en AS brand, c.model_raw AS model,
+        CASE c.family WHEN 'camera' THEN '工业相机' WHEN 'camera3d' THEN '3D相机'
+             WHEN 'lens' THEN '工业镜头' WHEN 'controller' THEN '光源控制器'
+             WHEN 'reader' THEN '读码器' WHEN 'light' THEN '光源' END AS category,
+        c.category_id, s.spec->>'sensor_format' AS sensor_format,
+        CAST(s.spec->>'width_px' AS integer) AS resolution_w,
+        CAST(s.spec->>'height_px' AS integer) AS resolution_h,
+        CAST(s.spec->>'pixel_um' AS numeric) AS pixel_size_um,
+        CAST(s.spec->>'fps' AS numeric) AS max_fps,
+        i.interface, i.lens_mount, '参数库未收录' AS price_tier,
+        CASE WHEN s.common_spec ?& ARRAY['length_mm','width_mm','height_mm']
+             THEN concat_ws(' x ',s.common_spec->>'length_mm',s.common_spec->>'width_mm',
+                            s.common_spec->>'height_mm') END AS dimensions_mm,
+        d.storage_key AS drawing_path, concat_ws(' ',c.description,d.notice) AS notes
+ FROM vision.v_catalog c JOIN vision.v_specs s USING (variant_id)
+ LEFT JOIN LATERAL (
+    SELECT string_agg(interface_code, ', ' ORDER BY interface_code)
+             FILTER (WHERE kind IN ('data','communication')) AS interface,
+           string_agg(interface_code, ', ' ORDER BY interface_code)
+             FILTER (WHERE kind='mount') AS lens_mount
+    FROM vision.v_interfaces WHERE variant_id=c.variant_id
+ ) i ON TRUE
+ LEFT JOIN LATERAL (
+    SELECT storage_key, notice FROM vision.v_dimensions
+    WHERE variant_id=c.variant_id ORDER BY is_shared, asset_id LIMIT 1
+ ) d ON TRUE
+)
+"""

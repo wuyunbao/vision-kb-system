@@ -22,12 +22,7 @@ from lightrag.llm.openai import openai_complete_if_cache, openai_embed
 from lightrag.utils import EmbeddingFunc
 from pydantic import BaseModel, ConfigDict, Field
 
-ALLOWED_BRANDS: tuple[str, ...] = (
-    "海康机器人/Hikrobot", "华睿科技/Huaray", "大恒图像/Daheng", "巴斯勒/Basler",
-    "康耐视/Cognex", "基恩士/Keyence", "索尼/Sony", "映美精/TheImagingSource",
-    "长步道/Chiopt", "奥普特/Opt", "东正光学/Dongzheng", "施耐德/Schneider",
-    "普密斯/Pomeas", "康视达/CST",
-)
+from brand_catalog import ALLOWED_BRANDS, canonical_brand
 QueryMode = Literal["local", "global", "hybrid", "naive", "mix"]
 _RAG: LightRAG | None = None
 
@@ -211,12 +206,12 @@ async def insert_custom_kg(req: CustomKGRequest) -> dict[str, Any]:
 
 
 def _apply_brand_guardrail(req: QueryRequest) -> str:
-    invalid = [b for b in req.brand_filter if b not in ALLOWED_BRANDS]
+    invalid = [b for b in req.brand_filter if not canonical_brand(b)]
     if invalid:
         raise HTTPException(status_code=400, detail=f"包含非标准品牌: {', '.join(invalid)}")
     if not req.brand_filter:
-        return "仅基于已知知识图谱与参数事实回答，严禁编造参数或具体金额单价；涉及品牌时优先使用 14 个标准品牌（中文名/英文名）。"
-    allowed = "、".join(req.brand_filter)
+        return "仅基于已知知识图谱与参数事实回答，严禁编造参数或具体金额单价；涉及品牌时只允许以下标准品牌。" + "、".join(ALLOWED_BRANDS)
+    allowed = "、".join(canonical_brand(b) or "" for b in req.brand_filter)
     return f"严格限定在以下品牌范围内回答：{allowed}。若知识库无对应记录请明确说明“知识库未收录”，严禁编造。"
 
 

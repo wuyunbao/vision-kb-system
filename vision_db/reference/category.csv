@@ -1,0 +1,26 @@
+category_id,family,name_zh
+archedlight,light,拱形光
+arclight,light,弧形光
+arealight,light,面光源
+backlight,light,背光
+bowlight,light,圆顶光
+coaxiallight,light,同轴光
+codereader,reader,读码器
+infraredtemperaturecamera,camera,红外测温
+lightcontroller,controller,光源控制器
+linelight,light,线光源
+linescancamera,camera,线阵相机
+linescancontroller,controller,线扫控制器
+linescanlens,lens,线扫镜头
+linescanlight,light,线扫光源
+macrolens,lens,微距镜头
+nircamera,camera,近红外
+normalcamera,camera,面阵相机
+normallens,lens,普通镜头
+pointlight,light,点光源
+ringlight,light,环形光
+smartcamera,camera,智能相机
+striplight,light,条形光
+telecentriclens,lens,远心镜头
+threelinescancamera,camera3d,3D 线激光
+threestructuredcamera,camera3d,3D 结构光

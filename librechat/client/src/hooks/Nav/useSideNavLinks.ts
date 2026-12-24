@@ -141,7 +141,8 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToSkills && skillsEnabled) {
+    // 左侧技能管理面板仅对管理员可见；普通用户对话时后台仍自动启用内置视觉技能
+    if (isAdmin && hasAccessToSkills && skillsEnabled) {
       links.push({
         title: 'com_ui_skills',
         label: '',

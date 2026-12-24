@@ -1,0 +1,13 @@
+<view style="padding:20rpx;">
+  <view style="font-size:32rpx; font-weight:700; margin-bottom:16rpx;">已生成视觉方案库（隐藏单价）</view>
+  <block wx:for="{{items}}" wx:key="id">
+    <view bindtap="onSelect" data-id="{{item.id}}" style="background:#fff; padding:20rpx; border-radius:12rpx; margin-bottom:14rpx;">
+      <view style="font-size:28rpx; font-weight:600;">{{item.title}}</view>
+      <view style="font-size:24rpx; color:#475569; margin-top:6rpx;">分类：{{item.category}} ｜ 时间：{{item.created_at}}</view>
+    </view>
+  </block>
+  <view wx:if="{{detail}}" style="background:#eff6ff; padding:20rpx; border-radius:12rpx; margin-top:20rpx;">
+    <view style="font-size:30rpx; font-weight:700; margin-bottom:10rpx;">{{detail.title}}</view>
+    <text user-select style="font-size:26rpx;">{{detail.summary}}</text>
+  </view>
+</view>

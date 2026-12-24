@@ -4,7 +4,7 @@
 1. PostgreSQL 连接、hardware_cameras 读取、audit_logs 写入/查询；
 2. 本地离线 Sandpack Bundler (:3090) 与 Sandpack Static Preview (:3091) HTTP 200、CORS 及相对重定向；
 3. LightRAG (:9621) 健康检查、文档入库接口 (/documents/text) 与检索状态；
-4. MCP Server (:8000) /health、Streamable HTTP 4 个核心工具调用，以及导出 .html/.docx/.xlsx 宿主机 HTTP 200 下载；
+4. MCP Server (:8000) /health、Streamable HTTP 核心工具调用，以及导出 .html/.docx/.xlsx/.pptx 宿主机 HTTP 200 下载；
 5. Streamlit 管理员后台 (:8501) 健康检查与首页 HTTP 200；
 6. LibreChat (:3080) 首页 HTTP 200、/api/config（Sandpack URL 核验）、认证登录、VisionLLM 模型与 MCP vision-kb 工具连接状态。
 
@@ -85,9 +85,10 @@ def http_request(
         return exc.code, dict(exc.headers.items()), exc.read()
 
 
-def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any], auth: dict[str, str]) -> dict[str, Any]:
     """最小 Streamable HTTP MCP 客户端：initialize -> notifications/initialized -> tools/call。"""
     base_headers = {
+        **auth,
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
     }
@@ -101,7 +102,7 @@ def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any]) -> dict[st
             "clientInfo": {"name": "vision-kb-smoke-test", "version": "1.0.0"},
         },
     }
-    status, headers, raw = http_request(mcp_url, method="POST", headers=base_headers, body=init_body)
+    status, headers, raw = http_request(mcp_url, method="POST", headers=base_headers, follow_redirects=False, body=init_body)
     if status != 200:
         raise RuntimeError(f"MCP initialize HTTP {status}: {raw[:200]!r}")
     session_id = headers.get("mcp-session-id") or headers.get("Mcp-Session-Id")
@@ -111,7 +112,7 @@ def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any]) -> dict[st
     http_request(
         mcp_url,
         method="POST",
-        headers=base_headers,
+        headers=base_headers, follow_redirects=False,
         body={"jsonrpc": "2.0", "method": "notifications/initialized"},
     )
     call_body = {
@@ -120,7 +121,7 @@ def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any]) -> dict[st
         "method": "tools/call",
         "params": {"name": tool_name, "arguments": arguments},
     }
-    status, _, raw = http_request(mcp_url, method="POST", headers=base_headers, body=call_body, timeout=120.0)
+    status, _, raw = http_request(mcp_url, method="POST", headers=base_headers, follow_redirects=False, body=call_body, timeout=120.0)
     if status != 200:
         raise RuntimeError(f"MCP tools/call({tool_name}) HTTP {status}: {raw[:200]!r}")
     text = raw.decode("utf-8", "replace")
@@ -186,16 +187,16 @@ def check_lightrag(host: str, port: str, api_key: str) -> list[CheckResult]:
     custom_kg = {
         "chunks": [
             {
-                "content": "海康机器人/Hikrobot MV-CA050-10GC 采用 C-Mount 镜头接口与 GigE 数据接口，适合金属电源外壳表面划痕检测，推荐配合低角度环形光源或条形暗场光源。",
+                "content": "巴斯勒/Basler acA2500-14gm 采用 C-Mount 镜头接口与 GigE 数据接口，适合金属电源外壳表面划痕检测，推荐配合低角度环形光源或条形暗场光源。",
                 "source_id": "smoke-kg-chunk-01",
                 "file_path": "smoke_compat_rules.json",
             }
         ],
         "entities": [
             {
-                "entity_name": "海康机器人/Hikrobot MV-CA050-10GC",
+                "entity_name": "巴斯勒/Basler acA2500-14gm",
                 "entity_type": "工业相机",
-                "description": "500万像素(2448x2048) GigE 面阵工业相机，C-Mount 接口，主流价格档位，适用于电子与金属外壳表面缺陷检测。",
+                "description": "2592x1944 GigE 面阵工业相机，C-Mount 接口，高端价格档位，适用于电子与金属外壳表面缺陷检测。",
                 "source_id": "smoke-kg-chunk-01",
                 "file_path": "smoke_compat_rules.json",
             },
@@ -216,16 +217,16 @@ def check_lightrag(host: str, port: str, api_key: str) -> list[CheckResult]:
         ],
         "relationships": [
             {
-                "src_id": "海康机器人/Hikrobot MV-CA050-10GC",
+                "src_id": "巴斯勒/Basler acA2500-14gm",
                 "tgt_id": "C-Mount 工业镜头接口",
-                "description": "海康机器人/Hikrobot MV-CA050-10GC 兼容标准 C-Mount 工业镜头接口。",
+                "description": "巴斯勒/Basler acA2500-14gm 兼容标准 C-Mount 工业镜头接口。",
                 "keywords": "兼容,镜头接口,C-Mount",
                 "weight": 1.0,
                 "source_id": "smoke-kg-chunk-01",
                 "file_path": "smoke_compat_rules.json",
             },
             {
-                "src_id": "海康机器人/Hikrobot MV-CA050-10GC",
+                "src_id": "巴斯勒/Basler acA2500-14gm",
                 "tgt_id": "低角度环形暗场光源",
                 "description": "金属电源外壳表面划痕检测场景下推荐组合使用。",
                 "keywords": "推荐组合,划痕检测,光源",
@@ -249,7 +250,7 @@ def check_lightrag(host: str, port: str, api_key: str) -> list[CheckResult]:
     return results
 
 
-def check_mcp_and_postgres(host: str, port: str) -> list[CheckResult]:
+def check_mcp_and_postgres(host: str, port: str, email: str, token: str) -> list[CheckResult]:
     results: list[CheckResult] = []
     base = f"http://{host}:{port}"
     code, _, raw = http_request(f"{base}/health")
@@ -257,8 +258,19 @@ def check_mcp_and_postgres(host: str, port: str) -> list[CheckResult]:
     db_ok = bool(health.get("database_ok"))
     results.append(CheckResult("MCP /health + PostgreSQL", code == 200 and db_ok, f"HTTP {code}, {health}"))
 
-    mcp_url = f"{base}/mcp"
-    f01 = mcp_call(mcp_url, "calc_vision_formula", {"formula_id": "F01", "fov_mm": 120, "min_defect_mm": 0.2, "oversampling_factor": 3})
+    env = load_dotenv(ROOT_DIR / ".env")
+    headers = {"X-Api-Key": env_val(env, "MCP_API_KEY", ""),
+               "X-Vision-Identity-Key": env_val(env, "VISION_MCP_IDENTITY_KEY", ""),
+               "X-User-Email": email}
+    requirement = {"fov_x_mm": 120, "wd_mm": 300, "min_defect_mm": 0.2,
+                   "oversampling_factor": 3, "motion_speed_mm_s": 0, "material": "金属"}
+
+    def call(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name in ("query_hardware_sql", "render_and_export_solution"):
+            args["requirement"] = requirement
+        return mcp_call(f"{base}/mcp", name, args, headers)
+
+    f01 = call("calc_vision_formula", {"formula_id": "F01", "fov_mm": 120, "min_defect_mm": 0.2, "oversampling_factor": 3})
     results.append(
         CheckResult(
             "MCP calc_vision_formula (F01)",
@@ -267,8 +279,8 @@ def check_mcp_and_postgres(host: str, port: str) -> list[CheckResult]:
         )
     )
 
-    hw_hit = mcp_call(mcp_url, "query_hardware_sql", {"min_resolution_w": 2400, "interface": "GigE"})
-    hw_miss = mcp_call(mcp_url, "query_hardware_sql", {"category": "工控机"})
+    hw_hit = call("query_hardware_sql", {"min_resolution_w": 2400, "interface": "GigE"})
+    hw_miss = call("query_hardware_sql", {"category": "工控机"})
     hw_ok = (
         hw_hit.get("status") == "ok"
         and len(hw_hit.get("candidates", [])) >= 1
@@ -283,7 +295,7 @@ def check_mcp_and_postgres(host: str, port: str) -> list[CheckResult]:
         )
     )
 
-    kg = mcp_call(mcp_url, "search_knowledge_graph", {"question": "金属电源外壳表面划痕检测推荐什么光源和相机？", "mode": "hybrid"})
+    kg = call("search_knowledge_graph", {"question": "金属电源外壳表面划痕检测推荐什么光源和相机？", "mode": "hybrid"})
     results.append(
         CheckResult(
             "MCP search_knowledge_graph (LightRAG)",
@@ -298,18 +310,19 @@ def check_mcp_and_postgres(host: str, port: str) -> list[CheckResult]:
         "summary": "端到端体检生成的离线视觉方案书",
         "requirements": ["FOV=120mm", "最小缺陷=0.2mm", "过采样系数=3"],
         "formula_results": [{"formula_id": "F01", "name": "所需单边像素", "result": 1800.0, "unit": "pixel", "message": "计算完成"}],
-        "selected_hardware": [{"category": "工业相机", "brand": "海康机器人/Hikrobot", "model": "MV-CA050-10GC", "price_tier": "主流", "reason": "分辨率满足要求", "drawing_path": "/drawings/hikrobot_MV-CA050-10GC.svg"}],
-        "bom": [{"category": "工业相机", "brand": "海康机器人/Hikrobot", "model": "MV-CA050-10GC", "quantity": 1, "key_params": "2448x2048 GigE", "price_tier": "主流", "drawing_path": "/drawings/hikrobot_MV-CA050-10GC.svg"}],
         "layout": {"fov_mm": 120.0, "working_distance_mm": 300.0, "min_defect_mm": 0.2, "oversampling_factor": 3.0},
         "notes": ["离线自包含渲染验收"],
     }
-    exported = mcp_call(mcp_url, "render_and_export_solution", {"solution": solution})
+    exported = call("render_and_export_solution", {"solution": solution})
     dl_statuses: dict[str, int] = {}
     html_text = ""
     html_inline_ok = False
-    for key in ("html_url", "docx_url", "xlsx_url"):
+    for key in ("html_url", "docx_url", "xlsx_url", "pptx_url"):
         url = exported.get(key, "")
-        c, hdrs, body = http_request(url) if url else (0, {}, b"")
+        if not url or not url.startswith(base + "/exports/"):
+            dl_statuses[key] = 0
+            continue
+        c, hdrs, body = http_request(url, headers={"Authorization": "Bearer " + token}, follow_redirects=False)
         dl_statuses[key] = c if len(body) > 100 else 0
         if key == "html_url" and c == 200:
             html_text = body.decode("utf-8", "replace")
@@ -342,7 +355,7 @@ def check_admin_panel(host: str, port: str) -> CheckResult:
     return CheckResult("Admin Panel (:8501)", ok, f"health={code_h}({raw_h.decode('utf-8', 'replace').strip()}), page={code_p}")
 
 
-def check_librechat(host: str, port: str, bundler_port: str, static_port: str) -> list[CheckResult]:
+def check_librechat(host: str, port: str, bundler_port: str, static_port: str, mcp_port: str) -> list[CheckResult]:
     results: list[CheckResult] = []
     base = f"http://{host}:{port}"
     code_home, _, _ = http_request(f"{base}/")
@@ -367,22 +380,18 @@ def check_librechat(host: str, port: str, bundler_port: str, static_port: str) -
             except json.JSONDecodeError:
                 return exc.code, {"raw": raw[:200]}
 
-    email = "smoketest@visionkb.local"
-    password = "SmokeTestPass123!"
+    email = os.getenv("VISION_SMOKE_EMAIL", "")
+    password = os.getenv("VISION_SMOKE_PASSWORD", "")
+    if not email or not password:
+        results.append(CheckResult("LibreChat 登录", False, "请提供 VISION_SMOKE_EMAIL / VISION_SMOKE_PASSWORD 测试账号"))
+        return results
     code_l, login_data = lc_req("POST", "/api/auth/login", {"email": email, "password": password})
-    if code_l != 200:
-        lc_req(
-            "POST",
-            "/api/auth/register",
-            {"name": "Smoke Test", "username": "smoketest", "email": email, "password": password, "confirm_password": password},
-        )
-        code_l, login_data = lc_req("POST", "/api/auth/login", {"email": email, "password": password})
-
     token = login_data.get("token") if code_l == 200 else None
     if not token:
-        results.append(CheckResult("LibreChat 认证/配置/MCP", False, f"login failed: HTTP {code_l} {login_data}"))
+        results.append(CheckResult("LibreChat 认证/配置/MCP", False, f"login failed: HTTP {code_l}"))
         return results
 
+    results.extend(check_mcp_and_postgres(host, mcp_port, email, token))
     _, cfg = lc_req("GET", "/api/config", token=token)
     _, models = lc_req("GET", "/api/models", token=token)
     _, mcp_tools = lc_req("GET", "/api/mcp/tools", token=token)
@@ -390,16 +399,16 @@ def check_librechat(host: str, port: str, bundler_port: str, static_port: str) -
     expected_bundler = f"http://{host}:{bundler_port}"
     expected_static = f"http://{host}:{static_port}"
     sandpack_ok = cfg.get("bundlerURL") == expected_bundler and cfg.get("staticBundlerURL") == expected_static
-    vision_models = models.get("VisionLLM") or []
+    vision_models = models.get("DeepSeek") or models.get("VisionLLM") or []
     kb_server = (mcp_tools.get("servers") or {}).get("vision-kb") or {}
     tool_names = [t.get("name") for t in kb_server.get("tools", [])]
     mcp_ok = len(tool_names) >= 4
 
     results.append(
         CheckResult(
-            "LibreChat 配置 + VisionLLM + MCP 连接",
+            "LibreChat 配置 + DeepSeek + MCP 连接",
             sandpack_ok and bool(vision_models) and mcp_ok,
-            f"sandpack_ok={sandpack_ok}, VisionLLM={vision_models}, mcp_tools={tool_names}",
+            f"sandpack_ok={sandpack_ok}, DeepSeek={vision_models}, mcp_tools={tool_names}",
         )
     )
     return results
@@ -419,9 +428,8 @@ def main() -> int:
     checks: list[CheckResult] = []
     checks.extend(check_sandpack(host, bundler_port, static_port))
     checks.extend(check_lightrag(host, lightrag_port, lightrag_key))
-    checks.extend(check_mcp_and_postgres(host, mcp_port))
     checks.append(check_admin_panel(host, admin_port))
-    checks.extend(check_librechat(host, lc_port, bundler_port, static_port))
+    checks.extend(check_librechat(host, lc_port, bundler_port, static_port, mcp_port))
 
     failed = 0
     print("=" * 72)

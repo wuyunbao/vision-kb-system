@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { useSetRecoilState } from 'recoil';
-import { Tools, Constants, LocalStorageKeys, AgentCapabilities } from 'librechat-data-provider';
+import {
+  Tools,
+  Constants,
+  ArtifactModes,
+  LocalStorageKeys,
+  AgentCapabilities,
+} from 'librechat-data-provider';
 import type { TAgentsEndpoint, TEphemeralAgent } from 'librechat-data-provider';
 import {
   useMCPServerManager,
@@ -101,15 +107,11 @@ export default function BadgeRowProvider({
       const codeToggleKey = `${LocalStorageKeys.LAST_CODE_TOGGLE_}${storageSuffix}`;
       const webSearchToggleKey = `${LocalStorageKeys.LAST_WEB_SEARCH_TOGGLE_}${storageSuffix}`;
       const fileSearchToggleKey = `${LocalStorageKeys.LAST_FILE_SEARCH_TOGGLE_}${storageSuffix}`;
-      const artifactsToggleKey = `${LocalStorageKeys.LAST_ARTIFACTS_TOGGLE_}${storageSuffix}`;
-      const skillsToggleKey = `${LocalStorageKeys.LAST_SKILLS_TOGGLE_}${storageSuffix}`;
       const memoryToggleKey = `${LocalStorageKeys.LAST_MEMORY_TOGGLE_}${storageSuffix}`;
 
       const codeToggleValue = getTimestampedValue(codeToggleKey);
       const webSearchToggleValue = getTimestampedValue(webSearchToggleKey);
       const fileSearchToggleValue = getTimestampedValue(fileSearchToggleKey);
-      const artifactsToggleValue = getTimestampedValue(artifactsToggleKey);
-      const skillsToggleValue = getTimestampedValue(skillsToggleKey);
       const memoryToggleValue = getTimestampedValue(memoryToggleKey);
 
       const initialValues: Record<string, boolean | string> = {};
@@ -138,21 +140,9 @@ export default function BadgeRowProvider({
         }
       }
 
-      if (artifactsToggleValue !== null) {
-        try {
-          initialValues[AgentCapabilities.artifacts] = JSON.parse(artifactsToggleValue);
-        } catch (e) {
-          console.error('Failed to parse artifacts toggle value:', e);
-        }
-      }
-
-      if (skillsToggleValue !== null) {
-        try {
-          initialValues[AgentCapabilities.skills] = JSON.parse(skillsToggleValue);
-        } catch (e) {
-          console.error('Failed to parse skills toggle value:', e);
-        }
-      }
+      /* 实时画板与技能能力均在后台常开，避免界面冗余气泡或误关闭 */
+      initialValues[AgentCapabilities.artifacts] = ArtifactModes.DEFAULT;
+      initialValues[AgentCapabilities.skills] = true;
 
       if (memoryToggleValue !== null) {
         try {

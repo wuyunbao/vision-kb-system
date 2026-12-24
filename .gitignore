@@ -52,3 +52,17 @@ Thumbs.db
 
 # Generated Word templates (recreated by init script / Docker build)
 mcp_server/templates/solution_template.docx
+
+# Local vision datasets, optional case annotations and handoff archives
+/小百科资料/
+/clean_v1/*
+!/clean_v1/scripts/
+!/clean_v1/README.md
+/vision_db/example/
+/ZP-W2-02*/
+/ZP-W2-02*.zip
+/视觉小百科*.zip
+/视觉小百科*.docx
+/视觉小百科*交接单.md
+/outputs/
+*.private.json

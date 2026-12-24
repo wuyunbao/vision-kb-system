@@ -1,0 +1,19 @@
+{
+  "bom_id": null,
+  "case_id": null,
+  "line_no": null,
+  "component": null,
+  "category_id": null,
+  "brand_raw": null,
+  "model_raw": null,
+  "variant_id": null,
+  "match_status": null,
+  "qty": null,
+  "unit": null,
+  "share_key": null,
+  "optional": null,
+  "key_specs": null,
+  "evidence": null,
+  "check_result": null,
+  "risk": null
+}

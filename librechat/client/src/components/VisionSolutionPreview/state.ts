@@ -13,6 +13,8 @@ export interface VisionSolutionExport {
   html_url?: string;
   docx_url?: string;
   xlsx_url?: string;
+  pptx_url?: string;
+  exportWarning?: string;
   /** 模型直接输出的 SVG / HTML 源码，用于 iframe srcDoc 实时渲染 */
   inlineHtml?: string;
   /** 原始源码（用于 SVG / HTML 一键本地下载） */
@@ -213,16 +215,12 @@ function extractInlineCodePreviews(
       }
 
       const isSvg =
-        (lang === 'svg' || lang === 'xml') &&
-        /<svg[\s>]/i.test(body) &&
-        /<\/svg>/i.test(body);
+        (lang === 'svg' || lang === 'xml') && /<svg[\s>]/i.test(body) && /<\/svg>/i.test(body);
 
       const isStandaloneHtml =
         lang === 'html' &&
         body.length >= 120 &&
-        (/(<!doctype\s+html|<html[\s>]|<style[\s>]|<svg[\s>]|<canvas[\s>]|<table[\s>])/i.test(
-          body,
-        ));
+        /(<!doctype\s+html|<html[\s>]|<style[\s>]|<svg[\s>]|<canvas[\s>]|<table[\s>])/i.test(body);
 
       if (!isSvg && !isStandaloneHtml) {
         continue;
@@ -277,7 +275,7 @@ export function extractVisionSolutions(
       continue;
     }
     const data = parseToolOutput(toolCall?.output);
-    if (!data || data.status !== 'ok') {
+    if (!data || (data.status !== 'ok' && data.status !== 'partial')) {
       continue;
     }
     const htmlUrl = normalizeExportUrl(typeof data.html_url === 'string' ? data.html_url : '');
@@ -303,6 +301,8 @@ export function extractVisionSolutions(
       generated_at: typeof data.generated_at === 'string' ? data.generated_at : undefined,
       html_url: htmlUrl,
       docx_url: normalizeExportUrl(typeof data.docx_url === 'string' ? data.docx_url : ''),
+      pptx_url: normalizeExportUrl(typeof data.pptx_url === 'string' ? data.pptx_url : ''),
+      exportWarning: data.status === 'partial' ? String(data.message ?? 'PPT 生成失败') : undefined,
       xlsx_url: normalizeExportUrl(typeof data.xlsx_url === 'string' ? data.xlsx_url : ''),
       conversationId: conversationId ?? null,
     });
