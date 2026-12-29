@@ -68,7 +68,7 @@ def db(monkeypatch: pytest.MonkeyPatch) -> Iterator[Connection]:
         assert conn.scalar(text("SELECT current_database()")).startswith("phase1_test")
         assert not conn.scalar(text("SELECT to_regnamespace('vision') IS NOT NULL OR to_regclass('public.audit_logs') IS NOT NULL"))
         for script in ("config/init.sql", "vision_db/01_schema.sql", "vision_db/04_readonly_v11.sql",
-                       "vision_db/07_image_index.sql", "vision_db/08_generation_trace.sql"):
+                       "vision_db/07_image_index.sql", "vision_db/08_generation_trace.sql", "vision_db/09_rule_audit.sql"):
             sql = (ROOT / script).read_text()
             sql = "\n".join(line for line in sql.splitlines() if line.strip() not in {"BEGIN;", "COMMIT;"})
             conn.exec_driver_sql(sql, execution_options={"no_parameters": True})

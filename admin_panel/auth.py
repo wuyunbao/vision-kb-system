@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from typing import Any
 
@@ -10,6 +9,8 @@ import httpx
 import streamlit as st
 from pymongo import MongoClient
 from sqlalchemy import Engine, text
+
+from services import write_admin_op_log as write_admin_op_log
 
 
 def ensure_admin_schema(engine: Engine) -> None:
@@ -35,33 +36,6 @@ def ensure_admin_schema(engine: Engine) -> None:
     with engine.begin() as conn:
         for stmt in stmts:
             conn.execute(text(stmt))
-
-
-def write_admin_op_log(
-    engine: Engine,
-    operator_email: str,
-    action: str,
-    target: str = "",
-    detail: dict[str, Any] | None = None,
-) -> None:
-    """将管理员对权限、权重、词表、分类或知识库的维护动作留痕至数据库。"""
-    sql = text(
-        "INSERT INTO admin_operation_logs (operator_email, action, target, detail) "
-        "VALUES (:op, :action, :target, CAST(:detail AS jsonb))"
-    )
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                sql,
-                {
-                    "op": operator_email or "admin",
-                    "action": action,
-                    "target": target[:200],
-                    "detail": json.dumps(detail or {}, ensure_ascii=False, default=str),
-                },
-            )
-    except Exception:  # noqa: BLE001
-        pass
 
 
 def verify_admin_credentials(email: str, password: str) -> tuple[bool, str]:

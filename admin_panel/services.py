@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 from pymongo import MongoClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
 
 STANDARD_CATEGORIES: tuple[str, ...] = (
     "表面缺陷检测",
@@ -71,30 +71,19 @@ def ensure_admin_schema(engine: Engine) -> None:
 
 
 def write_admin_op_log(
-    engine: Engine,
-    operator_email: str,
-    action: str,
-    target: str = "",
+    engine: Engine | Connection, operator_email: str, action: str, target: str = "",
     detail: dict[str, Any] | None = None,
 ) -> None:
-    """将管理员维护动作留痕至 PostgreSQL admin_operation_logs。"""
-    sql = text(
-        "INSERT INTO admin_operation_logs (operator_email, action, target, detail) "
-        "VALUES (:op, :action, :target, CAST(:detail AS jsonb))"
-    )
-    try:
+    """同库操作复用业务事务。其他操作写入失败须向调用者报告。"""
+    if isinstance(engine, Engine):
         with engine.begin() as conn:
-            conn.execute(
-                sql,
-                {
-                    "op": operator_email or "admin",
-                    "action": action,
-                    "target": target[:200],
-                    "detail": json.dumps(detail or {}, ensure_ascii=False, default=str),
-                },
-            )
-    except Exception:  # noqa: BLE001
-        pass
+            write_admin_op_log(conn, operator_email, action, target, detail)
+        return
+    engine.execute(text("""
+        INSERT INTO public.admin_operation_logs (operator_email,action,target,detail)
+        VALUES (:op,:action,:target,CAST(:detail AS jsonb))
+    """), {"op": operator_email, "action": action, "target": target,
+           "detail": json.dumps(detail or {}, ensure_ascii=False, default=str, allow_nan=False)})
 
 
 def verify_librechat_jwt(token: str) -> tuple[bool, str]:
@@ -176,29 +165,32 @@ def list_solution_categories(engine: Engine) -> list[str]:
     return merged
 
 
-def query_solutions(
-    engine: Engine,
-    category: str | None = None,
-    issue_category: str | None = None,
-    user_email: str | None = None,
-    keyword: str | None = None,
-    limit: int = 100,
-) -> list[dict[str, Any]]:
+def solution_filters(category: str = "", issue_category: str = "", user_email: str = "",
+                     keyword: str = "", review_status: str = "") -> tuple[list[str], dict[str, Any]]:
     clauses = ["tool_name = 'render_and_export_solution'", "solution_json IS NOT NULL"]
-    params: dict[str, Any] = {"limit": max(1, min(limit, 300))}
-    if category:
-        clauses.append("solution_category = :category")
-        params["category"] = category
-    if issue_category:
-        clauses.append("issue_category = :issue_cat")
-        params["issue_cat"] = issue_category
+    params: dict[str, Any] = {}
+    for key, value in (("solution_category", category), ("issue_category", issue_category),
+                       ("review_status", review_status)):
+        if value:
+            clauses.append(key + " = :" + key)
+            params[key] = value
     if user_email:
-        clauses.append("COALESCE(user_email, '') ILIKE :uemail")
-        params["uemail"] = f"%{user_email}%"
+        clauses.append("strpos(lower(user_email), lower(:email)) > 0")
+        params["email"] = user_email
     if keyword:
-        clauses.append("(COALESCE(question, '') ILIKE :kw OR solution_json::text ILIKE :kw)")
-        params["kw"] = f"%{keyword}%"
+        clauses.append("strpos(lower(concat_ws(' ',question,solution_json::text)), lower(:kw)) > 0")
+        params["kw"] = keyword
+    return clauses, params
 
+
+def query_solutions(engine: Engine, category: str = "", issue_category: str = "", user_email: str = "",
+                    keyword: str = "", limit: int = 100, review_status: str = "",
+                    before_id: int | None = None) -> list[dict[str, Any]]:
+    clauses, params = solution_filters(category, issue_category, user_email, keyword, review_status)
+    params["limit"] = max(1, min(limit, 301))
+    if before_id:
+        clauses.append("id < :cursor")
+        params["cursor"] = before_id
     sql = (
         "SELECT id, created_at, solution_category, user_email, question, solution_json, "
         "issue_category, review_note, review_status "
@@ -244,19 +236,15 @@ def update_solution_annotation(
         res = conn.execute(
             text(
                 "UPDATE audit_logs SET solution_category = :cat, issue_category = :issue, "
-                "review_note = :note WHERE id = :id"
+                "review_note = :note WHERE id = :id AND tool_name='render_and_export_solution' AND solution_json IS NOT NULL"
             ),
             {"cat": cleaned_cat, "issue": issue_category.strip(), "note": review_note.strip(), "id": log_id},
         )
-    if res.rowcount == 0:
-        return False
-    write_admin_op_log(
-        engine,
-        operator_email,
-        "update_solution_annotation",
-        f"audit_logs#{log_id}",
-        {"category": cleaned_cat, "issue_category": issue_category.strip(), "review_note": review_note.strip()[:200]},
-    )
+        if res.rowcount == 0:
+            return False
+        write_admin_op_log(conn, operator_email, "update_solution_annotation", f"audit_logs#{log_id}",
+                           {"category": cleaned_cat, "issue_category": issue_category.strip(),
+                            "note_length": len(review_note.strip())})
     return True
 
 

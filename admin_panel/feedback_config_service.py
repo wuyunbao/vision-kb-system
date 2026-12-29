@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from datetime import datetime, timezone
@@ -58,7 +59,7 @@ def review_audit_log(engine: Engine, operator_email: str, log_id: int, decision:
 
     with engine.begin() as conn:
         conn.execute(text("UPDATE audit_logs SET review_status = :st WHERE id = :id"), {"st": decision, "id": log_id})
-    write_admin_op_log(engine, operator_email, action, f"audit_logs#{log_id}")
+        write_admin_op_log(conn, operator_email, action, f"audit_logs#{log_id}", {"decision": decision})
     return True, result_msg
 
 
@@ -124,13 +125,21 @@ def list_weights(engine: Engine) -> list[dict[str, Any]]:
 
 
 def save_weights(engine: Engine, operator_email: str, values: dict[str, float]) -> None:
+    if not values or any(not 0 <= v <= 1 for v in values.values()):
+        raise ValueError("权重须在 0 到 1 之间")
     with engine.begin() as conn:
+        previous = dict(conn.execute(text(
+            "SELECT weight_key,weight_value FROM selection_weights ORDER BY weight_key FOR UPDATE"
+        )).all())
+        if not values.keys() <= previous.keys():
+            raise ValueError("权重名称不存在")
+        changes = {}
         for key, val in values.items():
-            conn.execute(
-                text("UPDATE selection_weights SET weight_value = :v, updated_at = NOW() WHERE weight_key = :k"),
-                {"v": float(val), "k": key},
-            )
-    write_admin_op_log(engine, operator_email, "update_selection_weights", "selection_weights", values)
+            saved = conn.scalar(text(
+                "UPDATE selection_weights SET weight_value=:v,updated_at=NOW() WHERE weight_key=:k "
+                "RETURNING weight_value"), {"v": val, "k": key})
+            changes[key] = {"before": float(previous[key]), "after": float(saved)}
+        write_admin_op_log(conn, operator_email, "update_selection_weights", "selection_weights", changes)
 
 
 def get_terminology() -> dict[str, Any]:
@@ -194,8 +203,10 @@ def save_skill(engine: Engine, operator_email: str, rel_path: str, content: str)
     target = _resolve_skill_path(rel_path)
     if target is None or not target.is_file():
         return False, "Skill 文件不存在或路径非法"
+    old = hashlib.sha256(target.read_bytes()).hexdigest()
     target.write_text(content, encoding="utf-8")
-    write_admin_op_log(engine, operator_email, "update_skill_doc", rel_path, {"chars": len(content)})
+    write_admin_op_log(engine, operator_email, "update_skill_doc", rel_path,
+                       {"chars": len(content), "before": old, "after": hashlib.sha256(content.encode()).hexdigest()})
     return True, f"{rel_path} 已保存发布并记入操作日志"
 
 

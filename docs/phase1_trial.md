@@ -6,14 +6,14 @@
 
 准备 PostgreSQL 16、Python 3.11+ 和 Docker Compose。按 [部署指南](deployment_guide.md) 配置私有环境，设置不同的 MCP_API_KEY 和 VISION_MCP_IDENTITY_KEY，后者仅由 LibreChat 和 MCP 使用。为 MCP 准备专用、非库主、无继承特权的登录角色。在部署进程环境中提供 VISION_MCP_DATABASE_URL，格式为 SQLAlchemy 的 postgresql+psycopg2 连接串，容器内数据库主机用 postgres。不要把连接串写入仓库。命令行工具使用 libpq 的 PGHOST、PGPORT、PGUSER、PGDATABASE 和本机凭证文件，确认均指向试用库。
 
-- **新库**使用下列叠加配置。空数据卷首次启动会按顺序执行 init、01、04、07、08。建库完成后再创建专用账号和授权。只启动数据库不会导入任何客户文件。
-- **已有库**先备份并核对数据库名。已装 v1.1 时只需执行 07 和 08。旧版仅有 public.audit_logs 的库先执行 01 和 04。已有 vision 命名空间禁止重复执行 01。切勿清空数据卷来触发初始化。08 会在 public.audit_logs 上增加结果列、索引和触发器，请在维护窗口操作。
+- **新库**使用下列叠加配置。空数据卷首次启动会按顺序执行 init、01、04、07、08、09。建库完成后再创建专用账号和授权。只启动数据库不会导入任何客户文件。
+- **已有库**先备份并核对数据库名。已装 v1.1 时只需执行 07、08 和 09。旧版仅有 public.audit_logs 的库先执行 01 和 04。已有 vision 命名空间禁止重复执行 01。切勿清空数据卷来触发初始化。08 会在 public.audit_logs 上增加结果列、索引和触发器，请在维护窗口操作。
 
 ```sh
 docker compose -f docker-compose.yml -f deploy/phase1.compose.yml config --quiet
 docker compose -f docker-compose.yml -f deploy/phase1.compose.yml up -d postgres
 # 仅已安装 v1.1 的存量库执行下一行
-psql -X -v ON_ERROR_STOP=1 -f vision_db/07_image_index.sql -f vision_db/08_generation_trace.sql
+psql -X -v ON_ERROR_STOP=1 -f vision_db/07_image_index.sql -f vision_db/08_generation_trace.sql -f vision_db/09_rule_audit.sql
 # MCP_ROLE 是已建专用账号的名称
 psql -X -v reader="$MCP_ROLE" -f deploy/phase1_grants.psql
 ```
@@ -53,7 +53,7 @@ docker compose -f docker-compose.yml -f deploy/phase1.compose.yml ps
 | 方案与文件 | 同一需求核验 01 需求、02 布局光路、03 硬件、04 流程、05 算法、06 清单。HTML、PPTX、DOCX、XLSX 分别核对。无报价不写零元，不公开单价 |
 | 留痕 | 核对原始工具输入、调用结果、生成快照、审核编号及下载归属。导出部分成功须显示失败格式，完整失败不能获得下载地址 |
 
-使用 [反馈清单](phase1_feedback.csv) 的仓库外副本收集问题，记录脱敏场景、版本、审计号和复验结论。不记录登录令牌、原始客户资料或具体单价。回退时先停用试用流量，恢复上次验证的应用版本和配置。07 和 08 为增量对象，旧服务不写 tool_result 时触发器不执行。保留历史记录和数据卷，必要时在独立实例验证备份再切换。
+使用 [反馈清单](phase1_feedback.csv) 的仓库外副本收集问题，记录脱敏场景、版本、审计号和复验结论。不记录登录令牌、原始客户资料或具体单价。回退时先停用试用流量，恢复上次验证的应用版本和配置。07、08 和 09 为增量对象，旧服务不写 tool_result 时触发器不执行。保留历史记录和数据卷，必要时在独立实例验证备份再切换。
 
 ## 4. 接口约定与追溯
 

@@ -17,6 +17,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
+from admin_http import _err, _ok, _require_admin
+from history_api import history_routes
+from sqlalchemy.exc import SQLAlchemyError
 from feedback_config_service import (
     add_terminology_term,
     extract_uploaded_text,
@@ -49,39 +52,18 @@ from services import (
     get_overview_metrics,
     list_solution_categories,
     query_audit_logs,
-    query_op_logs,
     query_solutions,
     update_solution_annotation,
-    verify_librechat_jwt,
     write_admin_op_log,
 )
 from users import ALLOWED_ROLES, create_user_via_librechat, list_users_structured, update_user_role
 
 
-def _ok(data: Any = None, message: str = "ok") -> JSONResponse:
-    return JSONResponse({"code": 0, "message": message, "data": data})
-
-
-def _err(message: str, status_code: int = 400) -> JSONResponse:
-    return JSONResponse({"code": status_code, "message": message, "data": None}, status_code=status_code)
-
-
-def _require_admin(request: Request) -> tuple[str | None, JSONResponse | None]:
-    if (os.getenv("ADMIN_AUTH_REQUIRED", "true") or "").lower() == "false":
-        return "admin(bypass)", None
-    auth_header = request.headers.get("authorization") or ""
-    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
-    ok, email = verify_librechat_jwt(token)
-    if not ok:
-        return None, _err("需要管理员（ADMIN）身份登录态，请刷新 LibreChat 后重试", 401)
-    return email, None
-
-
 async def _parse_body(request: Request, model_cls: type[BaseModel]) -> tuple[Any | None, JSONResponse | None]:
     try:
         return model_cls.model_validate(await request.json()), None
-    except (ValueError, ValidationError) as exc:
-        return None, _err(f"请求参数校验失败：{str(exc)[:240]}", 422)
+    except (ValueError, ValidationError):
+        return None, _err("请求参数校验失败", 422)
 
 
 async def health_check(_: Request) -> PlainTextResponse:
@@ -102,22 +84,6 @@ async def get_overview(request: Request) -> JSONResponse:
     metrics["categories"] = list_solution_categories(engine)
     metrics["issue_categories"] = list(ISSUE_CATEGORIES)
     return _ok(metrics)
-
-
-async def get_solutions(request: Request) -> JSONResponse:
-    _, err = _require_admin(request)
-    if err:
-        return err
-    engine, q = get_engine(), request.query_params
-    items = query_solutions(
-        engine,
-        category=(q.get("category") or "").strip() or None,
-        issue_category=(q.get("issue_category") or "").strip() or None,
-        user_email=(q.get("user_email") or "").strip() or None,
-        keyword=(q.get("keyword") or "").strip() or None,
-        limit=int(q.get("limit") or "150"),
-    )
-    return _ok({"items": items, "categories": list_solution_categories(engine), "issue_categories": list(ISSUE_CATEGORIES)})
 
 
 async def patch_solution(request: Request) -> JSONResponse:
@@ -251,7 +217,10 @@ async def put_weights(request: Request) -> JSONResponse:
     body, parse_err = await _parse_body(request, WeightsUpdateBody)
     if parse_err or body is None:
         return parse_err or _err("参数无效", 422)
-    save_weights(get_engine(), operator, body.weights)
+    try:
+        save_weights(get_engine(), operator, body.weights)
+    except ValueError as exc:
+        return _err(str(exc), 422)
     return _ok({"items": list_weights(get_engine())}, "选型权重已更新并记入操作日志")
 
 
@@ -331,11 +300,6 @@ async def post_audit_advice(request: Request) -> JSONResponse:
         return _err(f"AI 分析失败：{type(exc).__name__}", 502)
 
 
-async def get_op_logs_api(request: Request) -> JSONResponse:
-    _, err = _require_admin(request)
-    return err if err else _ok({"items": query_op_logs(get_engine(), limit=150)})
-
-
 async def get_kb_status_api(request: Request) -> JSONResponse:
     _, err = _require_admin(request)
     return err if err else _ok(get_lightrag_status(get_engine()))
@@ -389,7 +353,7 @@ routes = [
     Route("/api/admin/kb/status", get_kb_status_api, methods=["GET"]),
     Route("/api/admin/kb/parse", post_kb_parse_api, methods=["POST"]),
     Route("/api/admin/kb/upload", post_kb_upload_api, methods=["POST"]),
-    Route("/api/admin/solutions", get_solutions, methods=["GET"]),
+    *history_routes,
     Route("/api/admin/solutions/{log_id:int}", patch_solution, methods=["PATCH"]),
     Route("/api/admin/users", get_users, methods=["GET"]),
     Route("/api/admin/users", post_user, methods=["POST"]),
@@ -407,20 +371,20 @@ routes = [
     Route("/api/admin/config/skills/publish-all", post_publish_all_skills, methods=["POST"]),
     Route("/api/admin/audit-logs", get_audit_logs_api, methods=["GET"]),
     Route("/api/admin/audit-logs/advice", post_audit_advice, methods=["POST"]),
-    Route("/api/admin/operation-logs", get_op_logs_api, methods=["GET"]),
 ]
 
 
 @asynccontextmanager
 async def _lifespan(_: Starlette) -> AsyncIterator[None]:
-    try:
-        ensure_admin_schema(get_engine())
-    except Exception:  # noqa: BLE001
-        pass
+    ensure_admin_schema(get_engine())
     yield
 
 
-app = Starlette(routes=routes, lifespan=_lifespan)
+async def database_error(_: Request, exc: Exception) -> JSONResponse:
+    return _err("数据库或操作日志写入失败，请先核对当前状态再重试", 503)
+
+
+app = Starlette(routes=routes, lifespan=_lifespan, exception_handlers={SQLAlchemyError: database_error})
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

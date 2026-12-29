@@ -6,6 +6,9 @@
       <view style="font-size:24rpx; color:#475569; margin-top:6rpx;">分类：{{item.category}} ｜ 时间：{{item.created_at}}</view>
     </view>
   </block>
+  <view wx:if="{{error}}" role="alert">{{error}}</view>
+  <view wx:elif="{{!loading && !items.length}}">暂无已生成的方案</view>
+  <button wx:if="{{hasMore || loading}}" loading="{{loading}}" disabled="{{loading}}" bindtap="loadMore">加载更多</button>
   <view wx:if="{{detail}}" style="background:#eff6ff; padding:20rpx; border-radius:12rpx; margin-top:20rpx;">
     <view style="font-size:30rpx; font-weight:700; margin-bottom:10rpx;">{{detail.title}}</view>
     <text user-select style="font-size:26rpx;">{{detail.summary}}</text>

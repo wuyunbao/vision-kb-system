@@ -102,7 +102,7 @@ def test_overlay_order_and_mounts() -> None:
     import yaml
     spec = yaml.safe_load((ROOT / "deploy/phase1.compose.yml").read_text())["services"]
     paths = spec["postgres"]["volumes"]
-    assert len(paths) == 4 and paths == sorted(paths)
+    assert len(paths) == 5 and paths == sorted(paths)
     for path in paths:
         source, target, mode = path.split(":")
         assert (ROOT / source).is_file() and mode == "ro"

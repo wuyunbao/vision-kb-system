@@ -9,11 +9,12 @@
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from dataclasses import asdict
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine, create_engine, text
 
@@ -86,7 +87,7 @@ class VisionChatRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     conversation_id: str | None = None
-    client_type: Literal["web", "miniprogram"] = "web"
+    client_type: Literal["web", "miniprogram"] | None = None
     message: str = Field(min_length=1, description="用户自然语言提问")
     structured_params: StructuredRequirement | None = None
     requirement: RequirementInput | None = None
@@ -112,7 +113,10 @@ def _without_prices(value: Any) -> Any:
         return [_without_prices(item) for item in value]
     if isinstance(value, dict):
         return {k: _without_prices(v) for k, v in value.items()
-                if k.lower() not in {"price", "unit_price", "total_price", "price_detail", "unitprice", "totalprice"}}
+                if re.sub(r"[_ .-]", "", k.casefold()) not in {
+                    "price", "unitprice", "totalprice", "pricedetail", "prices", "subtotal", "linetotal",
+                    "unitcost", "amount", "grandtotal", "totalamount", "单价", "总价", "金额", "小计",
+                }}
     return value
 
 
@@ -173,7 +177,7 @@ def evaluate_feasibility_api(req: RequirementInput) -> ApiResponse:
 @router.post("/chat", response_model=ApiResponse)
 def unified_chat(
     req: VisionChatRequest,
-    x_client_type: str = Header(default="web", alias="X-Client-Type"),
+    x_client_type: Literal["web", "miniprogram"] = Header(default="web", alias="X-Client-Type"),
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
     """Web/小程序统一对话接口：接入商业模型路由与 MongoDB 双端历史留痕。"""
@@ -193,7 +197,7 @@ def unified_chat(
 
 @router.get("/conversations", response_model=ApiResponse)
 def list_conversations(
-    client_type: str | None = None,
+    client_type: Literal["web", "miniprogram"] | None = None,
     limit: int = 20,
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
@@ -213,22 +217,38 @@ def get_conversation_detail(conversation_id: str, user: Principal = Depends(curr
     return ApiResponse(data=detail)
 
 
+def _history_item(row: Any) -> dict[str, Any]:
+    sol = row["solution_json"]
+    return {
+        "id": row["id"], "created_at": row["created_at"].isoformat(),
+        "category": row["solution_category"], "user_email": row["user_email"] or "",
+        "title": sol.get("title") or row["question"] or "机器视觉选型方案",
+        "review_status": row["review_status"],
+        **{k: sol.get(k) for k in ("html_url", "docx_url", "xlsx_url", "pptx_url", "export_status", "export_message")},
+    }
+
+
 @router.get("/solutions", response_model=ApiResponse)
 def list_solutions(
     category: str | None = None,
     keyword: str | None = None,
     review_status: str | None = None,
     limit: int = 20,
+    before_id: int | None = Query(None, gt=0, le=9223372036854775807),
+    after_id: int | None = Query(None, ge=0, le=9223372036854775807),
+    mine: bool = False,
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
-    """查询已生成的视觉方案列表（普通用户仅看本人记录，管理员看全员）。"""
+    """历史按 ID 降序翻页。增量按 ID 升序返回，避免两次刷新间有多页新增时丢记录。"""
+    if before_id is not None and after_id is not None:
+        raise HTTPException(422, "翻页和增量同步不能同时使用")
     engine = _get_engine()
     if engine is None:
         return ApiResponse(code=5001, message="数据库连接未配置", data={"items": []})
-
     clauses = ["tool_name = 'render_and_export_solution'", "solution_json IS NOT NULL"]
-    params: dict[str, Any] = {"limit": max(1, min(limit, 100))}
-    if not user.admin:
+    size = max(1, min(limit, 100))
+    params: dict[str, Any] = {"limit": size + 1}
+    if mine or not user.admin:
         clauses.append("lower(user_email) = :uid")
         params["uid"] = user.email
     if category:
@@ -238,36 +258,20 @@ def list_solutions(
         clauses.append("review_status = :review_status")
         params["review_status"] = review_status
     if keyword:
-        clauses.append("(COALESCE(question, '') ILIKE :kw OR solution_json::text ILIKE :kw)")
-        params["kw"] = f"%{keyword}%"
-
-    sql = (
-        "SELECT id, created_at, solution_category, user_email, question, solution_json, review_status "
-        "FROM audit_logs WHERE " + " AND ".join(clauses) + " ORDER BY id DESC LIMIT :limit"
-    )
+        clauses.append("strpos(lower(concat_ws(' ',question,solution_json->>'title',solution_json->>'summary',"
+                       "solution_json->>'requirements')),lower(:kw)) > 0")
+        params["kw"] = keyword
+    if after_id is not None or before_id is not None:
+        clauses.append("id > :cursor" if after_id is not None else "id < :cursor")
+        params["cursor"] = after_id if after_id is not None else before_id
+    order = " ASC" if after_id is not None else " DESC"
+    sql = ("SELECT id,created_at,solution_category,user_email,question,solution_json,review_status "
+           "FROM audit_logs WHERE " + " AND ".join(clauses) + " ORDER BY id" + order + " LIMIT :limit")
     with engine.connect() as conn:
         rows = conn.execute(text(sql), params).mappings().all()
-
-    items = []
-    for row in rows:
-        sol = row["solution_json"] if isinstance(row["solution_json"], dict) else {}
-        items.append(
-            {
-                "id": int(row["id"]),
-                "created_at": str(row["created_at"]),
-                "category": row["solution_category"],
-                "user_email": row["user_email"] or "",
-                "title": sol.get("title") or row["question"] or "机器视觉选型方案",
-                "review_status": row["review_status"],
-                "html_url": sol.get("html_url"),
-                "docx_url": sol.get("docx_url"),
-                "xlsx_url": sol.get("xlsx_url"),
-                "pptx_url": sol.get("pptx_url"),
-                "export_status": sol.get("export_status"),
-                "export_message": sol.get("export_message"),
-            }
-        )
-    return ApiResponse(data={"total": len(items), "items": items})
+    items = [_history_item(row) for row in rows[:size]]
+    return ApiResponse(data={"total": len(items), "items": items, "has_more": len(rows) > size,
+                             "next_cursor": items[-1]["id"] if items else None})
 
 
 @router.get("/solutions/{solution_id}", response_model=ApiResponse)

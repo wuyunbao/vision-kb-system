@@ -1,3 +1,4 @@
+import { useLocalize } from '~/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { History, ScrollText, Search, Sparkles } from 'lucide-react';
 import { Button, Input, Spinner } from '@librechat/client';
@@ -21,6 +22,8 @@ export function LogsTab({
   onNotify: (type: 'success' | 'error', text: string) => void;
   onMutated: () => void;
 }) {
+  const localize = useLocalize();
+  const [more, setMore] = useState(false);
   const [subTab, setSubTab] = useState<'audit' | 'ops'>('audit');
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [opLogs, setOpLogs] = useState<OpLogItem[]>([]);
@@ -52,14 +55,15 @@ export function LogsTab({
     }
   }, [toolFilter, reviewFilter, keyword, token, onNotify]);
 
-  const loadOpLogs = useCallback(async () => {
+  const loadOpLogs = useCallback(async (before?: number) => {
     setLoading(true);
     try {
-      const { data } = await adminFetch<{ items: OpLogItem[] }>(
-        '/api/admin/operation-logs',
+      const { data } = await adminFetch<{ items: OpLogItem[]; has_more: boolean }>(
+        before ? `/api/admin/operation-logs?before_id=${before}` : '/api/admin/operation-logs',
         token,
       );
-      setOpLogs(data.items);
+      setMore(data.has_more);
+      setOpLogs((prev) => before ? [...prev, ...data.items] : data.items);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : '加载后台操作日志失败');
     } finally {
@@ -265,7 +269,7 @@ export function LogsTab({
         <AdminCard className="p-0 overflow-hidden">
           <div className="border-border-light flex items-center justify-between border-b px-5 py-3">
             <span className="text-sm font-semibold">管理员配置变更与操作留痕</span>
-            <span className="text-text-secondary text-xs">共 {opLogs.length} 条</span>
+            <span className="text-text-secondary text-xs">{opLogs.length}</span>
           </div>
           {loading ? (
             <LoadingBlock text="正在加载操作留痕..." />
@@ -296,13 +300,19 @@ export function LogsTab({
                         <StatusBadge label={row.action} variant="info" />
                       </td>
                       <td className="px-3 py-3 font-mono">{row.target || '—'}</td>
-                      <td className="text-text-secondary max-w-sm truncate px-3 py-3 font-mono text-[11px]">
+                      <td className="text-text-secondary max-w-sm break-all px-3 py-3 font-mono text-[11px]">
                         {JSON.stringify(row.detail)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {more && (
+                <Button variant="outline" className="w-full" disabled={loading}
+                  onClick={() => void loadOpLogs(opLogs[opLogs.length - 1].id)}>
+                  {localize('com_vision_more_records')}
+                </Button>
+              )}
             </div>
           )}
         </AdminCard>

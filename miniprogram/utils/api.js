@@ -29,7 +29,7 @@ module.exports = {
   getSchema: () => request('/api/v1/vision/schema', 'GET'),
   sendChat: (payload) => request('/api/v1/vision/chat', 'POST', payload),
   listConversations: () => request('/api/v1/vision/conversations', 'GET'),
-  listSolutions: (category = '', keyword = '') =>
-    request(`/api/v1/vision/solutions?category=${encodeURIComponent(category)}&keyword=${encodeURIComponent(keyword)}`, 'GET'),
+  listSolutions: (category = '', keyword = '', before = null) =>
+    request(`/api/v1/vision/solutions?mine=true&category=${encodeURIComponent(category)}&keyword=${encodeURIComponent(keyword)}${before ? '&before_id=' + encodeURIComponent(before) : ''}`, 'GET'),
   getSolutionDetail: (id) => request(`/api/v1/vision/solutions/${id}`, 'GET')
 };
