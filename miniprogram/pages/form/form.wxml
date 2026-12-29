@@ -1,19 +1,80 @@
-<view class="container" style="padding: 24rpx;">
-  <view style="font-size: 34rpx; font-weight: 700; margin-bottom: 16rpx;">2D / 3D 视觉需求录入</view>
-  <view style="font-size: 24rpx; color: #64748b; margin-bottom: 24rpx;">未填项留空即可，助手会在对话中追问确认，不编造默认值。</view>
+<view class="page">
+  <view class="card">
+    <view class="between">
+      <view class="card-title">2D / 3D 视觉需求录入</view>
+      <view class="tag {{useMock ? 'tag-warn' : 'tag-ok'}}">{{useMock ? 'Mock 联调' : '已连后端'}}</view>
+    </view>
+    <view class="muted">未填项留空即可，助手会在对话中追问确认，不编造默认值。</view>
+  </view>
 
-  <picker mode="selector" range="{{modeLabels}}" value="{{modeIdx}}" bindchange="onModeChange">
-    <view style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;">方案形态：{{modeLabels[modeIdx]}}</view>
-  </picker>
-  <picker mode="selector" range="{{taskCategories}}" value="{{catIdx}}" bindchange="onCatChange">
-    <view style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;">检测任务：{{taskCategories[catIdx]}}</view>
-  </picker>
-  <input placeholder="视野/尺寸 (mm)，如 120×80 或 300×200×100" value="{{dimensions_mm}}" bindinput="onInput" data-field="dimensions_mm" style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;" />
-  <input placeholder="最小缺陷 / 公差 (mm)，如 0.15 或 ±0.05" value="{{accuracy_mm}}" bindinput="onInput" data-field="accuracy_mm" style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;" />
-  <input placeholder="运动速度 (m/s)，静止填 0" value="{{motion_speed_ms}}" bindinput="onInput" data-field="motion_speed_ms" style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;" />
-  <input placeholder="节拍，如 40 pcs/min 或 1.5 秒/件" value="{{takt_rate}}" bindinput="onInput" data-field="takt_rate" style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 16rpx;" />
-  <picker mode="selector" range="{{priceTiers}}" value="{{tierIdx}}" bindchange="onTierChange">
-    <view style="padding: 20rpx; background: #fff; border-radius: 12rpx; margin-bottom: 24rpx;">价格档位：{{priceTiers[tierIdx]}}</view>
-  </picker>
-  <button type="primary" bindtap="onSubmit">提交至智能选型对话</button>
+  <view class="card">
+    <view class="card-title">方案形态与任务</view>
+    <view class="field">
+      <view class="field-label">方案形态</view>
+      <picker mode="selector" range="{{options.sceneModes}}" range-key="label" value="{{idx.scene}}" bindchange="onSceneChange">
+        <view class="picker-box">
+          <text>{{options.sceneModes[idx.scene].label}}</text>
+          <text class="picker-arrow">选择 ›</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">核心任务</view>
+      <picker mode="selector" range="{{options.tasks}}" range-key="label" value="{{idx.task}}" bindchange="onTaskChange">
+        <view class="picker-box">
+          <text>{{options.tasks[idx.task].label}}</text>
+          <text class="picker-arrow">选择 ›</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">工件外形</view>
+      <picker mode="selector" range="{{options.geometries}}" range-key="label" value="{{idx.geometry}}" bindchange="onGeometryChange">
+        <view class="picker-box">
+          <text>{{options.geometries[idx.geometry].label}}</text>
+          <text class="picker-arrow">选择 ›</text>
+        </view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">工件材质 / 表面状态</view>
+      <picker mode="selector" range="{{options.materials}}" range-key="label" value="{{idx.material}}" bindchange="onMaterialChange">
+        <view class="picker-box">
+          <text>{{options.materials[idx.material].label}}</text>
+          <text class="picker-arrow">选择 ›</text>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">关键参数（可只填已知项）</view>
+    <view class="field" wx:for="{{numericFields}}" wx:key="key">
+      <view class="field-label">{{item.label}} <text class="tiny">{{item.unit}}</text></view>
+      <input class="input" type="digit" placeholder="{{item.placeholder}}" value="{{form[item.key]}}" bindinput="onInput" data-field="{{item.key}}" />
+      <view class="error-text" wx:if="{{errors[item.key]}}">{{errors[item.key]}}</view>
+    </view>
+    <view class="field">
+      <view class="field-label">价格档位（仅档位，不含具体金额）</view>
+      <picker mode="selector" range="{{options.priceTiers}}" value="{{idx.tier}}" bindchange="onTierChange">
+        <view class="picker-box">
+          <text>{{options.priceTiers[idx.tier]}}</text>
+          <text class="picker-arrow">选择 ›</text>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">补充描述</view>
+    <textarea class="textarea" placeholder="例如：金属外壳表面划痕检测，FOV 120×90 mm，最小缺陷 0.15 mm，工作距离 300 mm，节拍 1.5 秒/件" value="{{form.raw_question}}" bindinput="onInput" data-field="raw_question" maxlength="500" />
+    <view class="error-text" wx:if="{{errors._form}}">{{errors._form}}</view>
+  </view>
+
+  <view class="row" style="margin-bottom: 18rpx;">
+    <view class="btn-ghost grow" bindtap="onSaveDraft">保存草稿</view>
+    <view class="btn-ghost grow" bindtap="onReset">清空重填</view>
+  </view>
+  <view class="btn-primary" bindtap="onSubmit">提交至智能选型对话</view>
+  <view class="tiny" style="text-align:center; margin-top: 16rpx;">提交后将跳转到「智能问答」并自动携带结构化需求</view>
 </view>

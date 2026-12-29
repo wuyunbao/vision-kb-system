@@ -13,6 +13,8 @@
   "tabBar": {
     "color": "#64748b",
     "selectedColor": "#1d4ed8",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
     "list": [
       { "pagePath": "pages/form/form", "text": "需求录入" },
       { "pagePath": "pages/chat/chat", "text": "智能问答" },
@@ -20,5 +22,6 @@
     ]
   },
   "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }
