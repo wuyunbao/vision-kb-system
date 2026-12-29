@@ -1,0 +1,13 @@
+# 与仓库根目录的 docker-compose.yml 叠加。空卷按文件名前缀顺序建库。
+services:
+  postgres:
+    volumes:
+      - ./vision_db/01_schema.sql:/docker-entrypoint-initdb.d/vision-01.sql:ro
+      - ./vision_db/04_readonly_v11.sql:/docker-entrypoint-initdb.d/vision-04.sql:ro
+      - ./vision_db/07_image_index.sql:/docker-entrypoint-initdb.d/vision-07.sql:ro
+      - ./vision_db/08_generation_trace.sql:/docker-entrypoint-initdb.d/vision-08.sql:ro
+  mcp_server:
+    environment:
+      DATABASE_URL: "${VISION_MCP_DATABASE_URL:?请提供专用 MCP 应用账号的 SQLAlchemy 连接串}"
+    volumes:
+      - ./data/approved-images:/app/approved-images:ro

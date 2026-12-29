@@ -1,0 +1,9 @@
+-- 仅给现有 MCP 应用账号。不要把此脚本用于检索只读账号。
+\set ON_ERROR_STOP on
+\ir ../vision_db/05_grant_reader.psql
+BEGIN;
+GRANT SELECT ON vision.v_image_links,public.selection_weights TO :"reader";
+GRANT SELECT,INSERT ON public.audit_logs TO :"reader";
+GRANT USAGE ON SEQUENCE public.audit_logs_id_seq TO :"reader";
+GRANT INSERT ON vision.generation_record TO :"reader";
+COMMIT;

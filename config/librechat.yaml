@@ -158,3 +158,6 @@ mcpServers:
       X-User-Email: '{{LIBRECHAT_USER_EMAIL}}'
       X-Api-Key: '${MCP_API_KEY}'
       X-Vision-Identity-Key: '${VISION_MCP_IDENTITY_KEY}'
+    requestHeaders:
+      X-Vision-Conversation: '{{LIBRECHAT_BODY_CONVERSATIONID}}'
+      X-Vision-Message: '{{LIBRECHAT_BODY_MESSAGEID}}'

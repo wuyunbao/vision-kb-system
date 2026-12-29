@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from typing import Any
+from urllib.parse import quote
 
 from sqlalchemy import Engine, bindparam, text
 
@@ -56,6 +57,10 @@ class HardwareCandidate:
     dimensions_mm: str | None
     drawing_path: str | None
     notes: str | None
+    variant_id: str | None = None
+    spec: dict[str, Any] = field(default_factory=dict)
+    common_spec: dict[str, Any] = field(default_factory=dict)
+    verified_accessories: list[dict[str, Any]] = field(default_factory=list)
     score: float = 0.0
     reasons: list[str] = field(default_factory=list)
 
@@ -123,6 +128,7 @@ def _build_sql(query: HardwareQuery, published: bool = False) -> tuple[str, dict
 
 
 def _to_candidate(row: Any) -> HardwareCandidate:
+    asset = getattr(row, "drawing_asset_id", None)
     return HardwareCandidate(
         brand=row.brand,
         model=row.model,
@@ -136,7 +142,11 @@ def _to_candidate(row: Any) -> HardwareCandidate:
         lens_mount=row.lens_mount,
         price_tier=row.price_tier,
         dimensions_mm=row.dimensions_mm,
-        drawing_path=row.drawing_path,
+        drawing_path="/api/v1/vision/images/" + quote(asset, safe="") if asset else getattr(row, "drawing_path", None),
+        variant_id=row.id if hasattr(row, "spec") else None,
+        spec=getattr(row, "spec", None) or {},
+        common_spec=getattr(row, "common_spec", None) or {},
+        verified_accessories=getattr(row, "accessories", None) or [],
         notes=row.notes,
     )
 

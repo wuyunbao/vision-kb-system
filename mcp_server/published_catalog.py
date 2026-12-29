@@ -15,7 +15,14 @@ WITH published AS (
         CASE WHEN s.common_spec ?& ARRAY['length_mm','width_mm','height_mm']
              THEN concat_ws(' x ',s.common_spec->>'length_mm',s.common_spec->>'width_mm',
                             s.common_spec->>'height_mm') END AS dimensions_mm,
-        d.storage_key AS drawing_path, concat_ws(' ',c.description,d.notice) AS notes
+        d.asset_id AS drawing_asset_id, s.spec, s.common_spec,
+        (SELECT jsonb_agg(jsonb_build_object(
+            'variant_id',t.variant_id,'model',t.model_raw,'brand',t.name_zh || '/' || t.name_en,
+            'relation_type',a.relation_type,'conditions',a.conditions,'exclusions',a.exclusions
+         ) ORDER BY a.relation_id)
+         FROM vision.v_verified_accessories a JOIN vision.v_catalog t ON t.variant_id=a.target_variant_id
+         WHERE a.source_variant_id=c.variant_id AND (t.name_zh || '/' || t.name_en) IN :allowed_brands
+        ) AS accessories, concat_ws(' ',c.description,d.notice) AS notes
  FROM vision.v_catalog c JOIN vision.v_specs s USING (variant_id)
  LEFT JOIN LATERAL (
     SELECT string_agg(interface_code, ', ' ORDER BY interface_code)
@@ -25,7 +32,7 @@ WITH published AS (
     FROM vision.v_interfaces WHERE variant_id=c.variant_id
  ) i ON TRUE
  LEFT JOIN LATERAL (
-    SELECT storage_key, notice FROM vision.v_dimensions
+    SELECT asset_id, notice FROM vision.v_dimensions
     WHERE variant_id=c.variant_id ORDER BY is_shared, asset_id LIMIT 1
  ) d ON TRUE
 )

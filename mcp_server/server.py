@@ -6,11 +6,11 @@
 
 from __future__ import annotations
 
-import json
+import inspect
 import os
 import sys
-import traceback
 from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
@@ -26,6 +26,9 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine, text
 
 from access import is_mcp_authorized, Principal, can_download, current_user, trusted_email
+from generation_trace import TRACE, request_trace, snapshot, write_event
+from image_api import image_router
+from image_index import match_images
 from api_v1 import router as vision_v1_router
 from feasibility import RequirementInput, evaluate_feasibility
 from selection_guard import check_requirement
@@ -47,12 +50,6 @@ def _get_engine() -> Engine | None:
         return None
     _ENGINE = create_engine(database_url, pool_pre_ping=True)
     return _ENGINE
-
-
-def _json_default(value: Any) -> Any:
-    if isinstance(value, BaseModel):
-        return value.model_dump()
-    return str(value)
 
 
 def _extract_question(args: dict[str, Any]) -> str | None:
@@ -96,49 +93,46 @@ def _write_audit(
     result_summary: str | None,
     solution_json: Any,
     error_message: str | None,
-) -> None:
-    """写入 audit_logs；审计失败不影响工具主流程。"""
-    engine = _get_engine()
-    if engine is None:
-        print("[audit] DATABASE_URL 未配置，跳过审计日志", file=sys.stderr)
-        return
-    params = {
-        "question": _extract_question(args),
-        "tool_name": tool_name,
-        "tool_args": json.dumps(args, ensure_ascii=False, default=_json_default),
-        "missing_fields": json.dumps(missing_fields, ensure_ascii=False),
-        "result_summary": result_summary,
-        "solution_json": json.dumps(solution_json, ensure_ascii=False, default=_json_default)
-        if solution_json is not None
-        else None,
-        "solution_category": _infer_solution_category(tool_name, solution_json),
-        "user_email": _CURRENT_USER_EMAIL.get(""),
-        "error_message": error_message,
-    }
-    sql = text(
-        "INSERT INTO audit_logs "
-        "(question, tool_name, tool_args, missing_fields, result_summary, solution_json, solution_category, user_email, error_message) "
-        "VALUES (:question, :tool_name, CAST(:tool_args AS jsonb), CAST(:missing_fields AS jsonb), "
-        ":result_summary, CAST(:solution_json AS jsonb), :solution_category, :user_email, :error_message)"
-    )
+    result: dict[str, Any],
+) -> bool:
+    """审计不可用时，禁止向用户交付无法校验归属的下载地址。"""
     try:
-        with engine.begin() as conn:
-            conn.execute(sql, params)
-    except Exception as exc:  # noqa: BLE001 - 审计降级必须不影响业务返回
-        print(f"[audit] 写入 audit_logs 失败: {type(exc).__name__}", file=sys.stderr)
+        engine = _get_engine()
+        if engine is None:
+            return False
+        params = {
+            "question": _extract_question(args),
+            "tool_name": tool_name,
+            "tool_args": snapshot({**args, "_trace": TRACE.get()} if TRACE.get() else args),
+            "missing_fields": snapshot(missing_fields),
+            "result_summary": result_summary,
+            "solution_json": snapshot(solution_json) if solution_json is not None else None,
+            "solution_category": _infer_solution_category(tool_name, solution_json),
+            "user_email": _CURRENT_USER_EMAIL.get(""),
+            "error_message": error_message,
+        }
+        write_event(engine, params, result)
+        return True
+    except Exception as exc:
+        print(f"[audit] 写入失败: {type(exc).__name__}", file=sys.stderr)
+        return False
 
 
 def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """统一审计装饰器：记录成功/异常调用、缺失字段与方案 JSON。"""
 
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        signature = inspect.signature(fn)
+
         @wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
+            inputs: dict[str, Any] = {}
             missing: list[str] = []
             solution_json: Any = None
             summary: str | None = None
             error_message: str | None = None
             try:
+                inputs = deepcopy(dict(signature.bind_partial(*args, **kwargs).arguments))
                 result = fn(*args, **kwargs)
                 if isinstance(result, dict):
                     raw_missing = result.get("missing_fields")
@@ -165,17 +159,19 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                         }
                     if result.get("status") in ("error", "partial"):
                         error_message = str(result.get("message") or "tool error")[:1000]
-                return result
-            except Exception as exc:  # noqa: BLE001 - 对外统一返回结构化错误，不裸露堆栈
-                error_message = f"{type(exc).__name__}: {exc}"[:1000]
-                print(f"[tool:{tool_name}] 执行异常:\n{traceback.format_exc()}", file=sys.stderr)
-                return {
+            except Exception as exc:
+                solution_json = None
+                error_message = type(exc).__name__
+                print(f"[tool:{tool_name}] 执行异常: {error_message}", file=sys.stderr)
+                result = {
                     "status": "error",
                     "message": "工具执行发生内部异常，请检查必填参数或稍后重试",
                     "missing_fields": missing,
                 }
-            finally:
-                _write_audit(tool_name, kwargs, missing, summary, solution_json, error_message)
+            saved = _write_audit(tool_name, inputs, missing, summary, solution_json, error_message, result)
+            if not saved and solution_json is not None and tool_name == "render_and_export_solution":
+                return {"status": "error", "message": "未能保存方案留痕，下载暂不可用，请稍后重试"}
+            return result
 
         return wrapper
 
@@ -263,6 +259,13 @@ def query_hardware_sql(
 
 
 @mcp.tool()
+@audited("search_image_assets")
+def search_image_assets(query: str, limit: int = 6) -> dict[str, Any]:
+    """按工业视觉型号、资料关键词、规格/切片/案例 ID 或原图 SHA-256 查已审核产品图、尺寸图、示意图及来源。仅用于查证，不能替代选型校验。"""
+    return match_images(_get_engine(), query, limit)
+
+
+@mcp.tool()
 @audited("search_knowledge_graph")
 def search_knowledge_graph(question: str, mode: str = "hybrid", top_k: int = 8) -> dict[str, Any]:
     """【仅限工业机器视觉知识检索】通过 HTTP 调用 LightRAG 混合检索接口，返回机器视觉行业经验、打光与故障知识。非机器视觉专业问答严禁调用。"""
@@ -291,12 +294,14 @@ def search_knowledge_graph(question: str, mode: str = "hybrid", top_k: int = 8) 
     except (httpx.RequestError, ValueError):
         return {"status": "error", "message": "知识图谱检索服务暂不可用，请检查 LightRAG 容器状态"}
     references = data.get("references") if isinstance(data, dict) else None
+    refs = references[:10] if isinstance(references, list) else []
+    images = match_images(_get_engine(), question, top_k, refs)
     return {
         "status": "ok",
         "message": "知识图谱检索完成",
         "mode": mode,
         "answer": data.get("response", "") if isinstance(data, dict) else "",
-        "references": references[:10] if isinstance(references, list) else [],
+        "references": refs, "images": images["images"], "image_status": images["status"],
     }
 
 
@@ -351,9 +356,11 @@ async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) ->
             return JSONResponse(status_code=401, content={"detail": "MCP API Key 缺失或无效"})
     user_email = trusted_email(request) if is_mcp_path else ""
     token = _CURRENT_USER_EMAIL.set(user_email)
+    trace = TRACE.set(request_trace(request) if user_email else None)
     try:
         return await call_next(request)
     finally:
+        TRACE.reset(trace)
         _CURRENT_USER_EMAIL.reset(token)
 
 
@@ -366,6 +373,7 @@ api.add_middleware(
 )
 api.add_api_route("/health", _health, methods=["GET"])
 api.include_router(vision_v1_router)
+api.include_router(image_router(_get_engine))
 
 
 @api.get("/exports/{filename}")
