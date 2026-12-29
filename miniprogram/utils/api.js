@@ -35,7 +35,9 @@ function request(path, method, data) {
           resolve(res.data);
           return;
         }
-        const err = new Error((res.data && res.data.message) || ('HTTP ' + res.statusCode));
+        const body = res.data || {};
+        const detail = typeof body.detail === 'string' ? body.detail : (body.message || ('HTTP ' + res.statusCode));
+        const err = new Error(res.statusCode === 401 ? ('未登录或登录已过期：' + detail) : detail);
         err.statusCode = res.statusCode;
         reject(err);
       },

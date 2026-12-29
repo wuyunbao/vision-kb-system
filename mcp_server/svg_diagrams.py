@@ -68,6 +68,7 @@ def list_available_diagrams() -> tuple[str, ...]:
     """返回支持的动态 SVG 图表类型清单。"""
     return (
         "multi_station_overview",
+        "multi_station_25d",
         "shaft_rotary_linescan",
         "standard_workflow",
         "simple_lightpath",
@@ -207,6 +208,17 @@ def multi_station_overview(stations: Sequence[Mapping[str, Any]] | None = None) 
     return svg_document(width, height, "多工位整体布局图", "".join(parts))
 
 
+def multi_station_25d(payload: Mapping[str, Any]) -> str:
+    """基于 2.5D 布局引擎（素材库元件 + FOV 框 + 旋转/侧向安装）生成多工位整体布局图。"""
+    from scene_layout import render_25d_layout_svg
+    from scene_spec import infer_scene_spec_from_payload
+
+    try:
+        return render_25d_layout_svg(infer_scene_spec_from_payload(dict(payload)))
+    except Exception as exc:  # noqa: BLE001 - 转为可读图示错误，由 PPT 导出降级为占位卡片
+        raise ValueError(f"2.5D 布局图生成失败：{exc}") from exc
+
+
 def shaft_rotary_linescan(params: Mapping[str, Any] | None = None) -> str:
     """轴棒圆柱旋转机构 + 线扫相机 + 条形线光源 2.5D 光路图。"""
     params = params or {}
@@ -286,6 +298,11 @@ def render_diagram(diagram_type: str, params: Mapping[str, Any] | None = None) -
         raw_stations = params.get("stations")
         stations = [item for item in raw_stations if isinstance(item, Mapping)] if isinstance(raw_stations, (list, tuple)) else None
         return multi_station_overview(stations)
+    if diagram_type == "multi_station_25d":
+        payload = params.get("payload")
+        if not isinstance(payload, Mapping):
+            raise ValueError("multi_station_25d 缺少 payload 参数")
+        return multi_station_25d(payload)
     if diagram_type == "shaft_rotary_linescan":
         return shaft_rotary_linescan(params)
     raise ValueError(

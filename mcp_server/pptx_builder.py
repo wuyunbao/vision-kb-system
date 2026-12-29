@@ -365,9 +365,9 @@ def build_pptx(payload: "SolutionPayload", generated_at: str, target: Path) -> l
     _diagram_slide(
         prs, payload, page,
         title="多工位整体布局图（2.5D）",
-        subtitle=f"{len(stations)} 个工位",
-        diagram_type="multi_station_overview",
-        params={"stations": stations},
+        subtitle=f"{len(stations)} 个工位（素材库元件 · 检测范围框）",
+        diagram_type="multi_station_25d",
+        params={"payload": payload.model_dump()},
         warnings=warnings,
     )
     if _needs_shaft(payload):

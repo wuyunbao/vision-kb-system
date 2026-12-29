@@ -11,7 +11,7 @@
   - `inline_asset(asset_id, x, y, scale=1.0, rotate=0.0, opacity=None)` → `<g transform=...>` 片段（已剥离外层 `<svg>`）
   - `validate_library()` → 问题列表（空表示通过）
   - `render_asset_gallery_svg(category=None, columns=4)` → 素材库总览图
-- 已接入：`scene_layout._draw_workpiece()` 使用 `workpiece_*` 元件；`rotary_axis` 安装使用 `mount_rotary_axis_iso`。
+- 已接入：`scene_layout` 的工件（6 类）、相机（5 类）、镜头（3 类）、光源（6 类）、龙门/机械臂/旋转轴/输送带均已优先复用素材库元件，元件缺失时回退参数化造型；`scripts/export_asset_gallery.py --png` 可导出总览图人工目检。
 - 新增元件只需：放 SVG 到对应分类目录 + 在 manifest 增加条目（含 viewBox / anchors / tags），`validate_library()` 会校验。
 
 ## 2. 兼容互斥规则引擎（`mcp_server/compatibility.py` + `data/compatibility_rules.json`）
@@ -55,7 +55,8 @@ FROM vision.compat_rules;  -- config JSONB 含 left/right/target/target_attr/whe
 ```
 
 - `load_rules_from_db(engine)` 已实现；视图不存在时抛 `CompatibilitySourceError`（可读提示，不裸露堆栈）。
-- 建议注册为 MCP 工具 / REST `POST /api/v1/vision/compatibility/check`，入参 `{items, requirement}`，直接返回 `result.to_dict()`。
+- 已注册 MCP 工具 `check_compatibility(items, requirement, source)` 与 REST `POST /api/v1/vision/compatibility/check`（入参 `{items, requirement, source}`；REST 返回 `code=0/4003/4004` 分别表示通过（含告警）/阻断/规则源错误）。
+- 已接入导出主链路：`render_and_export_solution` 在渲染前自动校验 `selected_hardware`/`bom`，冲突逐条写入方案 `notes`，`verdict=block` 直接拒绝导出；`SelectedHardware` 与 `BomItem` 新增可选 `attrs` 字段承载兼容参数（缺失字段不猜值，仅记入 `missing_attrs` 并跳过对应规则）。
 
 ## 3. 多场景图示与 Mock 样例（`scene_layout.py` / `scene_render.py` / `data/scene_samples.json`）
 
@@ -65,15 +66,18 @@ FROM vision.compat_rules;  -- config JSONB 含 left/right/target/target_attr/whe
   - `list_scene_samples()` / `load_scene_sample(id)` / `render_scene_sample(id)`
 - 内置 6 组 Mock 场景（`data/scene_samples.json`，均通过 `SolutionPayload` 校验）：
   `single_station_scratch`、`dual_station_brake_disc`、`pallet_depalletizing_3d`、`shaft_rotary_linescan`、`film_web_linescan`、`multi_camera_box`。
-- 渲染导出侧可直接改为调用 `render_scene_bundle(payload)` 复用（当前 `renderer.py` 已分别调用 `scene_layout` 三个函数，行为一致）。
+- 渲染导出侧：HTML 已内联新版布局图、拓扑图、流程图与**简明光路示意图**（`svg_simple_lightpath`，`inline=True` 剥离 xmlns 以满足离线自包含体检）；PPT 的“多工位整体布局图（2.5D）”已改用 `svg_diagrams` 新图型 `multi_station_25d`，底层调用 `scene_layout.render_25d_layout_svg`。
+- `scene_spec.infer_scene_spec_from_payload` 推断规则扩展：刹车盘/圆周 → 端面+旋转线扫双工位；箱体/多面/三工位/四相机 → 顶面+侧向安装多工位；卷材/薄膜 → 线扫线光源；轴棒/旋转 → 旋转轴+线扫镜头；通用多工位/多相机按 `layout.camera_count` 或数量词生成并排工位。
 
 ## 4. 小程序 Mock 联调（`miniprogram/`）
 
 - 详见 `miniprogram/README.md`：默认 `app.js` 的 `useMock: true` 走 `utils/mock.js`；`setMock(false)` 切真实后端。
 - 已封装并预留 `POST /api/v1/vision/compatibility/check`（`utils/api.js#checkCompatibility`）。
-- 表单字段与 `RequirementInput` 对齐，未填数值不提交；对话支持重试、方案跳转；方案页支持搜索/分类/01~06 详情/导出链接复制。
+- 表单字段与 `RequirementInput` 对齐，未填数值不提交；`chat.js` 将表单产出放在 `requirement` 字段发送（不再误填 `structured_params`）。`RequirementInput.scene_mode` 已支持 `multi_station`。
+- 方案详情页按 Word 母版口径重排为 01 需求描述 / 02 系统架构与光学验证 / 03 硬件选型配置与兼容校核 / 04 视觉工作流程与算法逻辑 / 05 风险评估、兜底方案与验收要点 / 06 系统配置清单（BOM），分类筛选项读取 `/schema` 的 `solution_categories`，并展示 `compatibility` 校验结论。
+- 后端 `chat_gateway` 在 LLM 未配置或上游异常降级时也会落库会话，避免二次续聊 404；`/solutions` 列表补 `summary` 字段。真实模式“查看方案”仍需对话层接入选型/方案生成（返回 `solution_id`），属周振鹏 W2/W3 范围。
 
 ## 5. 本次测试
 
-- 新增 `tests/test_svg_assets.py`、`tests/test_compatibility.py`、`tests/test_scene_samples.py`（共 30 例）。
-- 全量（排除需 admin_panel/vision_db 目录的两份既有测试）94 项通过。
+- 新增 `tests/test_svg_assets.py`、`tests/test_compatibility.py`、`tests/test_scene_samples.py`、`tests/test_compatibility_wiring.py` 等。
+- 全量（排除需 admin_panel/vision_db 目录的两份既有测试）104 项通过。

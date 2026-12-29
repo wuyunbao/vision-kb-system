@@ -19,6 +19,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from access import Principal, current_user
 from chat_gateway import get_unified_conversation_detail, list_unified_conversations, run_unified_chat
+from compat_guard import run_compatibility_tool
 from feasibility import RequirementInput, evaluate_feasibility
 from formulas import calculate_formula, catalog as formula_catalog
 from selector import ALLOWED_BRANDS, ALLOWED_PRICE_TIERS
@@ -78,6 +79,16 @@ class StructuredRequirement(BaseModel):
     price_tier: str = ""
     use_subpixel: bool = False
     extra_notes: str = ""
+
+
+class CompatibilityCheckRequest(BaseModel):
+    """兼容互斥校验入参（Web / 小程序共用）。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[dict[str, Any]] = Field(default_factory=list, description="待校验硬件项（category/brand/model/attrs）")
+    requirement: RequirementInput | None = None
+    source: Literal["mock", "db"] | None = Field(default=None, description="规则源，默认读 VISION_COMPAT_RULE_SOURCE")
 
 
 class VisionChatRequest(BaseModel):
@@ -170,6 +181,16 @@ def evaluate_feasibility_api(req: RequirementInput) -> ApiResponse:
     return ApiResponse(code=code, message=verdict.title, data=verdict.model_dump())
 
 
+@router.post("/compatibility/check", response_model=ApiResponse)
+def check_compatibility_api(req: CompatibilityCheckRequest) -> ApiResponse:
+    """相机/镜头/光源/控制器兼容互斥校验：verdict=block 时禁止继续选型与导出。"""
+    result = run_compatibility_tool(req.items, req.requirement, engine=_get_engine(), source=req.source)
+    if result["status"] == "error":
+        return ApiResponse(code=4004, message=result["message"], data=result)
+    code = 0 if result.get("allow_selection") else 4003
+    return ApiResponse(code=code, message=result["message"], data=result)
+
+
 @router.post("/chat", response_model=ApiResponse)
 def unified_chat(
     req: VisionChatRequest,
@@ -258,6 +279,7 @@ def list_solutions(
                 "category": row["solution_category"],
                 "user_email": row["user_email"] or "",
                 "title": sol.get("title") or row["question"] or "机器视觉选型方案",
+                "summary": sol.get("summary") or "",
                 "review_status": row["review_status"],
                 "html_url": sol.get("html_url"),
                 "docx_url": sol.get("docx_url"),

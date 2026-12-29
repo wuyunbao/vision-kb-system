@@ -212,7 +212,7 @@ def load_rules(source: str | None = None, engine: Any = None) -> tuple[Compatibi
         return _parse_rules_payload(payload)
     if resolved == "db":
         if engine is None:
-            raise CompatibilitySourceError("source='db' 需要传入 SQLAlchemy engine")
+            raise CompatibilitySourceError("选择 DB 规则源时需要可用的数据库连接（engine 未初始化）")
         return load_rules_from_db(engine)
     raise CompatibilitySourceError(f"未知规则源：{resolved}（仅支持 mock / db）")
 

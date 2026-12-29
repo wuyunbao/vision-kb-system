@@ -17,6 +17,14 @@ const SCHEMA = {
     { value: 'multi_station', label: '多工位复合方案' }
   ],
   task_categories: ['表面缺陷检测', '尺寸测量', '定位引导', '有无判断', '读码识别'],
+  geometries: [
+    { value: 'flat', label: '平面/板材/PCB' },
+    { value: 'cylinder_shaft', label: '轴棒/圆柱类（旋转线扫）' },
+    { value: 'disc_ring_hybrid', label: '盘环/刹车盘类（端面面阵+圆周线阵）' },
+    { value: 'multi_face_box', label: '多面箱体/壳体（多相机正交）' },
+    { value: 'continuous_web', label: '大幅面连续卷材/薄膜' },
+    { value: 'deep_bin_3d', label: '深筐散乱/3D 高度工件' }
+  ],
   materials: [
     { value: 'diffuse_metal', label: '漫反射金属/铸件' },
     { value: 'specular_metal', label: '高反光/镜面金属' },
@@ -25,6 +33,7 @@ const SCHEMA = {
     { value: 'carton_film', label: '纸箱/麻袋/薄膜织物' }
   ],
   price_tiers: ['经济', '主流', '高端'],
+  solution_categories: ['表面缺陷检测', '尺寸测量', '定位引导', '读码识别', '3D轮廓/拆垛', '多工位复合方案', '未分类'],
   brands: [
     '海康威视/hikvision', '大华/dahua', '奥普特/OPT', '梅卡曼德/MechMind', '巴斯勒/Basler',
     '深视/SSZN', '大恒/Daheng', '艾睿/Raythink', '长步道/CHIOPT', '奥陶纪/ordovision',
@@ -60,7 +69,7 @@ const SOLUTIONS = [
   {
     id: 103,
     created_at: '2026-12-27 09:40:00',
-    category: '线阵线扫',
+    category: '表面缺陷检测',
     title: '轴棒外圆表面旋转线扫检测方案',
     summary: '旋转轴带动轴棒匀速转动，编码器同步线阵相机行触发，线光源掠射照明突出划痕与磕碰。',
     review_status: 'pending',
@@ -94,7 +103,11 @@ const SOLUTION_DETAILS = {
       { category: '光源控制器', brand: '奥普特/OPT', model: '2 通道控制器 示例', quantity: 1, key_params: '支持频闪触发', price_tier: '经济' },
       { category: '工控机', brand: '', model: '参数库未收录', quantity: 1, key_params: '参数库未收录', price_tier: '参数库未收录' }
     ],
-    layout: { fov_mm: 120, working_distance_mm: 300, notes: '龙门顶置安装，工件到位触发拍照' },
+    layout: { fov_mm: 120, working_distance_mm: 300, lighting_method: '环形明场', notes: '龙门顶置安装，工件到位触发拍照' },
+    compatibility: {
+      verdict: 'pass', allow_selection: true, conflicts: [], missing_attrs: [], skipped_rules: [],
+      rules_checked: 0, source: 'mock', summary: 'Mock 示例：兼容校验通过'
+    },
     workflow_steps: ['上料到位', '环形光频闪采图', '畸变校正与 ROI 分割', '划痕/压伤检测', '公差良率判定', 'PLC 剔除与追溯'],
     notes: ['工控机品类参数库未收录，需人工补录后再核价', '价格仅展示档位，不展示具体金额'],
     html_url: SOLUTIONS[0].html_url,
@@ -124,7 +137,18 @@ const SOLUTION_DETAILS = {
       { category: '工业相机', brand: '海康威视/hikvision', model: 'MV-CL041 线阵示例', quantity: 1, key_params: '10GigE / 线阵', price_tier: '主流' },
       { category: '光源', brand: '纬朗/VLight', model: '高亮线光源 示例', quantity: 1, key_params: '高亮线光', price_tier: '主流' }
     ],
-    layout: { fov_mm: 29.3, working_distance_mm: 65, notes: '双工位由同一 PLC 节拍触发，旋转轴编码器同步行触发' },
+    layout: { fov_mm: 29.3, working_distance_mm: 65, lighting_method: '平行背光 + 线光源', notes: '双工位由同一 PLC 节拍触发，旋转轴编码器同步行触发' },
+    compatibility: {
+      verdict: 'warning', allow_selection: true,
+      conflicts: [{
+        rule_id: 'L-202', code: 'W-304', severity: 'warning', title: '背光不适用于表面缺陷检测',
+        message: '任务类型为缺陷检测时使用背光，仅能观察轮廓/透射特征，表面划痕与脏污对比度不足。',
+        suggestion: '表面缺陷改用暗场/同轴等反射照明；背光源仅保留给端面孔位轮廓测量工位。',
+        involved: ['平行背光 示例']
+      }],
+      missing_attrs: [], skipped_rules: [], rules_checked: 0, source: 'mock',
+      summary: '阻断 0 项 / 告警 1 项 / 跳过 0 条规则'
+    },
     workflow_steps: ['上料到位', '双工位同步采图', '畸变与 ROI 预处理', '亚像素测量+划痕检测', '公差良率判定', 'PLC 剔除与存档'],
     notes: ['价格仅展示档位，不展示具体金额', '示例数据，实际型号以参数库为准'],
     html_url: SOLUTIONS[1].html_url,
@@ -152,7 +176,11 @@ const SOLUTION_DETAILS = {
       { category: '光源', brand: '纬朗/VLight', model: '高亮线光源 示例', quantity: 1, key_params: '高亮线光', price_tier: '主流' },
       { category: '旋转机构', brand: '', model: '参数库未收录', quantity: 1, key_params: '参数库未收录', price_tier: '参数库未收录' }
     ],
-    layout: { fov_mm: 80, working_distance_mm: 180, notes: '旋转线速度与行频严格同步' },
+    layout: { fov_mm: 80, working_distance_mm: 180, lighting_method: '高亮线光源', notes: '旋转线速度与行频严格同步' },
+    compatibility: {
+      verdict: 'pass', allow_selection: true, conflicts: [], missing_attrs: ['硬件参数库未接入，部分规则跳过'],
+      skipped_rules: [], rules_checked: 0, source: 'mock', summary: 'Mock 示例：兼容预检通过'
+    },
     workflow_steps: ['轴棒上料夹紧', '旋转轴启动并同步编码器', '线阵相机+线光源线扫', '圆柱展开与拼接', '划痕/尺寸检测', '下料分选'],
     notes: ['旋转机构参数库未收录，需人工确认', '价格仅展示档位，不展示具体金额'],
     html_url: SOLUTIONS[2].html_url,
@@ -176,7 +204,7 @@ function parseQuery(path) {
 
 function chatReply(data) {
   const text = String((data && data.message) || '');
-  const params = (data && data.structured_params) || null;
+  const params = (data && (data.requirement || data.structured_params)) || null;
   const conversationId = (data && data.conversation_id) || 'mock-conv-001';
   const base = { conversation_id: conversationId, model: 'mock-deepseek', verdict: 'feasible' };
 

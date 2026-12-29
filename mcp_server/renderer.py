@@ -24,6 +24,7 @@ from scene_layout import (
     render_workflow_svg,
 )
 from templates.init_word_template import create_word_template
+from svg_simple_lightpath import render_simple_lightpath
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -64,6 +65,9 @@ def render_html(payload: SolutionPayload, generated_at: str) -> str:
         layout_25d_svg=render_25d_layout_svg(spec),
         topology_svg=render_hardware_topology_svg(spec),
         workflow_svg=render_workflow_svg(spec.workflow_steps),
+        simple_lightpath_svg=render_simple_lightpath(
+            {"working_distance_mm": payload.layout.working_distance_mm}, inline=True,
+        ),
     )
 
 

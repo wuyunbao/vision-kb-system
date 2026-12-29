@@ -185,3 +185,16 @@ def test_chat_blocks_before_calling_model(monkeypatch) -> None:
     req = requirement(locked_resolution_w=640)
     result = chat_gateway.run_unified_chat("检测", "a@example.org", "web", requirement=req)
     assert result["verdict"] == "infeasible" and "3000 px" in result["reply_markdown"]
+
+
+def test_degraded_chat_persists_turn_and_requirement_accepts_multi_station(monkeypatch) -> None:
+    save = MagicMock()
+    monkeypatch.setattr(chat_gateway, "_save_turn", save)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    result = chat_gateway.run_unified_chat("检测", "a@example.org", "miniprogram")
+    assert result["degraded"] is True and save.called
+
+    req = requirement(scene_mode="multi_station")
+    verdict = evaluate_feasibility(req)
+    assert verdict.allow_selection and verdict.verdict == "feasible"

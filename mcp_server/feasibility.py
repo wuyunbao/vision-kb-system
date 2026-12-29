@@ -67,9 +67,9 @@ class RequirementInput(BaseModel):
 
     oversampling_factor: Literal[3, 5, 10] | None = None
     raw_question: str = Field(default="", description="用户原始自然语言需求描述")
-    scene_mode: Literal["2d_area", "linescan", "3d_profile", "code_reading"] = Field(
+    scene_mode: Literal["2d_area", "linescan", "3d_profile", "code_reading", "multi_station"] = Field(
         default="2d_area",
-        description="场景形态：2d_area 面阵 / linescan 线阵 / 3d_profile 3D轮廓定位 / code_reading 读码识别",
+        description="场景形态：2d_area 面阵 / linescan 线阵 / 3d_profile 3D轮廓定位 / code_reading 读码识别 / multi_station 多工位",
     )
     task_type: Literal["detection", "measurement", "positioning", "recognition"] = Field(
         default="detection",

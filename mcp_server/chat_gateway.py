@@ -87,10 +87,13 @@ def run_unified_chat(
     api_key = (os.getenv("LLM_API_KEY") or "").strip()
     model = os.getenv("LLM_MODEL") or "deepseek-flash"
     if not base_url or not api_key or "replace-with" in api_key:
+        reply = "大模型接口尚未配置有效 LLM_API_KEY，请联系管理员检查环境变量。"
+        # 降级也要落库，避免客户端保存 conversation_id 后二次提问报 404 无法续聊
+        _save_turn(conv_id, user_id, client_type, message[:40], user_content, reply)
         return {
             "conversation_id": conv_id,
             "client_type": client_type,
-            "reply_markdown": "大模型接口尚未配置有效 LLM_API_KEY，请联系管理员检查环境变量。",
+            "reply_markdown": reply,
             "model": model,
             "degraded": True,
         }
@@ -108,10 +111,12 @@ def run_unified_chat(
         resp.raise_for_status()
         reply = str(resp.json()["choices"][0]["message"]["content"] or "")
     except (httpx.RequestError, httpx.HTTPStatusError, KeyError, IndexError, ValueError):
+        reply = "上游大模型调用超时或返回异常，请稍后重试。"
+        _save_turn(conv_id, user_id, client_type, message[:40], user_content, reply)
         return {
             "conversation_id": conv_id,
             "client_type": client_type,
-            "reply_markdown": "上游大模型调用超时或返回异常，请稍后重试。",
+            "reply_markdown": reply,
             "model": model,
             "degraded": True,
         }

@@ -27,6 +27,8 @@ from sqlalchemy import Engine, create_engine, text
 
 from access import is_mcp_authorized, Principal, can_download, current_user, trusted_email
 from api_v1 import router as vision_v1_router
+from compat_guard import apply_compatibility_notes, block_message, evaluate_payload_compatibility, run_compatibility_tool
+from compatibility import CompatibilitySourceError
 from feasibility import RequirementInput, evaluate_feasibility
 from selection_guard import check_requirement
 from formulas import FormulaResult, calculate_formula, catalog
@@ -160,6 +162,7 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                             "xlsx_url": result.get("xlsx_url"),
                             "pptx_url": result.get("pptx_url"),
                             "pptx_warnings": result.get("pptx_warnings", []),
+                            "compatibility": result.get("compatibility"),
                             "export_status": result["status"],
                             "export_message": result.get("message"),
                         }
@@ -219,6 +222,13 @@ def calc_vision_formula(
     payload["missing_fields"] = list(result.missing_fields)
     payload["available_formulas"] = catalog()
     return payload
+
+
+@mcp.tool()
+@audited("check_compatibility")
+def check_compatibility(items: list[dict[str, Any]], requirement: RequirementInput | None = None, source: str | None = None) -> dict[str, Any]:
+    """【选型后必调兼容校验】对相机/镜头/光源/控制器组合做接口、像面、分辨率、带宽、功率、工作距离与照明互斥校验，返回 verdict(pass/warning/block)、conflicts、missing_attrs；字段缺失不猜值，仅 block 时禁止选型导出。"""
+    return run_compatibility_tool(items, requirement, engine=_get_engine(), source=source)
 
 
 @mcp.tool()
@@ -317,23 +327,27 @@ def render_and_export_solution(solution: SolutionPayload, requirement: Requireme
     checked = check_requirement(requirement, payload)
     if checked["status"] != "ok":
         return checked
+    try:
+        compat = evaluate_payload_compatibility(payload, requirement, engine=_get_engine())
+    except CompatibilitySourceError as exc:
+        return {"status": "error", "message": f"兼容校验规则源不可用：{exc}"}
+    if not compat.allow_selection:
+        return {"status": "rejected", "message": block_message(compat), "compatibility": compat.to_dict()}
+    apply_compatibility_notes(payload, compat)
     if not _CURRENT_USER_EMAIL.get():
         return {"status": "rejected", "message": "请通过已验证的登录身份导出"}
     if _get_engine() is None:
         return {"status": "error", "message": "未配置审计数据库，无法授权下载"}
-    return render_solution(payload)
+    return {**render_solution(payload), "compatibility": compat.to_dict()}
 
 
 async def _health() -> dict[str, Any]:
-    engine = _get_engine()
-    database_ok = False
-    if engine is not None:
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            database_ok = True
-        except Exception:  # noqa: BLE001 - 健康检查返回可读状态
-            database_ok = False
+    try:
+        with _get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:  # noqa: BLE001 - 健康检查返回可读状态
+        database_ok = False
     return {"status": "ok", "service": "vision-kb-mcp", "database_ok": database_ok}
 
 
@@ -357,13 +371,8 @@ async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) ->
         _CURRENT_USER_EMAIL.reset(token)
 
 
-api.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-    expose_headers=["Mcp-Session-Id"],
-)
+api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+                   allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
 api.add_api_route("/health", _health, methods=["GET"])
 api.include_router(vision_v1_router)
 

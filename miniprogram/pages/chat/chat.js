@@ -70,22 +70,24 @@ Page({
     wx.showToast({ title: '已开启新对话', icon: 'none' });
   },
 
-  sendMessage(text, structuredParams) {
+  sendMessage(text, requirement) {
     if (this.data.loading) return;
-    const userMsg = { role: 'user', content: text, time: fmt.formatTime(), structuredParams: structuredParams || null };
+    const userMsg = { role: 'user', content: text, time: fmt.formatTime(), structuredParams: requirement || null };
     this.setData({ messages: this.data.messages.concat([userMsg]), lastFailed: null });
     this.scrollToBottom();
-    this.requestReply(text, structuredParams);
+    this.requestReply(text, requirement);
   },
 
-  requestReply(text, structuredParams) {
+  requestReply(text, requirement) {
     this.setData({ loading: true });
     this.scrollToBottom();
+    // 表单产出的是 RequirementInput（fov_x_mm/min_defect_mm/wd_mm...），必须放在 requirement 字段，
+    // structured_params 是另一套 StructuredRequirement 契约（mode/categories/...），混用会被后端静默丢弃。
     api.sendChat({
       conversation_id: this.data.conversationId || null,
       client_type: 'miniprogram',
       message: text,
-      structured_params: structuredParams || null
+      requirement: requirement || null
     }).then((res) => {
       if (!res || res.code !== 0) {
         throw new Error((res && res.message) || '服务返回异常');
@@ -113,7 +115,7 @@ Page({
       this.setData({
         messages: this.data.messages.concat([failed]),
         loading: false,
-        lastFailed: { text: text, structuredParams: structuredParams || null }
+        lastFailed: { text: text, structuredParams: requirement || null }
       });
       this.scrollToBottom();
     });

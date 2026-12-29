@@ -1,11 +1,11 @@
 const api = require('../../utils/api');
 
-const CATEGORIES = ['全部', '表面缺陷检测', '多工位复合方案', '线阵线扫'];
+const DEFAULT_CATEGORIES = ['全部'];
 
 Page({
   data: {
     useMock: true,
-    categories: CATEGORIES,
+    categories: DEFAULT_CATEGORIES,
     activeCategory: '全部',
     keyword: '',
     items: [],
@@ -24,6 +24,18 @@ Page({
     this.setData({
       priceNotice: isAdmin ? '管理员视图：可查看完整价格信息' : '普通用户视图：单价字段已脱敏，仅展示价格档位'
     });
+    this.loadCategories();
+  },
+
+  loadCategories() {
+    api.getSchema().then((res) => {
+      if (!res || res.code !== 0 || !res.data) return;
+      const list = res.data.solution_categories || [];
+      if (!list.length) return;
+      const categories = ['全部'].concat(list);
+      const active = categories.indexOf(this.data.activeCategory) >= 0 ? this.data.activeCategory : '全部';
+      this.setData({ categories: categories, activeCategory: active });
+    }).catch(() => {});
   },
 
   onShow() {

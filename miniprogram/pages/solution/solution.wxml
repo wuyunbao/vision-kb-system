@@ -41,7 +41,7 @@
     </block>
   </block>
 
-  <!-- 详情视图 -->
+  <!-- 详情视图：01~06 章节口径与 Word 母版 / 技能文档保持一致 -->
   <block wx:if="{{detail}}">
     <view class="row" style="margin-bottom: 16rpx;">
       <view class="btn-ghost" bindtap="onBack">‹ 返回方案库</view>
@@ -50,46 +50,95 @@
 
     <view class="card">
       <view class="detail-title">{{detail.title}}</view>
-      <view class="muted" style="margin-top: 10rpx;">{{detail.summary}}</view>
+      <view class="muted" style="margin-top: 10rpx;">{{detail.customer ? detail.customer + ' ｜ ' : ''}}{{detail.summary}}</view>
       <view class="notice {{priceNotice.indexOf('普通用户') >= 0 ? 'notice-warn' : ''}}" style="margin-top: 16rpx; margin-bottom: 0;">{{priceNotice}}</view>
     </view>
 
-    <view class="card" wx:if="{{detail.requirements && detail.requirements.length}}">
-      <view class="card-title">01 检测需求</view>
-      <view class="bullet" wx:for="{{detail.requirements}}" wx:key="index">· {{item}}</view>
+    <view class="card">
+      <view class="card-title">01 需求描述</view>
+      <block wx:if="{{detail.requirements && detail.requirements.length}}">
+        <view class="bullet" wx:for="{{detail.requirements}}" wx:key="index">· {{item}}</view>
+      </block>
+      <view class="empty" wx:else>未填写检测需求条目</view>
     </view>
 
-    <view class="card" wx:if="{{detail.formula_results && detail.formula_results.length}}">
-      <view class="card-title">02 公式核算结果</view>
-      <view class="table-row table-head">
-        <text class="col-code">编号</text>
-        <text class="col-name">名称</text>
-        <text class="col-val">结果</text>
-      </view>
-      <view class="table-row" wx:for="{{detail.formula_results}}" wx:key="formula_id">
-        <text class="col-code">{{item.formula_id}}</text>
-        <view class="col-name">
-          <view>{{item.name}}</view>
-          <view class="tiny" wx:if="{{item.message}}">{{item.message}}</view>
+    <view class="card">
+      <view class="card-title">02 系统架构与光学验证</view>
+      <block wx:if="{{detail.layout}}">
+        <view class="kv"><text class="kv-k">视野 FOV</text><text>{{detail.layout.fov_mm !== null && detail.layout.fov_mm !== undefined ? detail.layout.fov_mm + ' mm' : '待标定'}}</text></view>
+        <view class="kv"><text class="kv-k">工作距离 WD</text><text>{{detail.layout.working_distance_mm !== null && detail.layout.working_distance_mm !== undefined ? detail.layout.working_distance_mm + ' mm' : '待标定'}}</text></view>
+        <view class="kv"><text class="kv-k">最小缺陷</text><text>{{detail.layout.min_defect_mm !== null && detail.layout.min_defect_mm !== undefined ? detail.layout.min_defect_mm + ' mm' : '待标定'}}</text></view>
+        <view class="kv" wx:if="{{detail.layout.lighting_method}}"><text class="kv-k">照明方式</text><text>{{detail.layout.lighting_method}}</text></view>
+        <view class="muted" style="margin-top: 8rpx;" wx:if="{{detail.layout.notes}}">{{detail.layout.notes}}</view>
+      </block>
+      <block wx:if="{{detail.formula_results && detail.formula_results.length}}">
+        <view class="table-row table-head" style="margin-top: 16rpx;">
+          <text class="col-code">编号</text>
+          <text class="col-name">名称</text>
+          <text class="col-val">结果</text>
         </view>
-        <text class="col-val">{{item.formatted || item.result}} {{item.unit}}</text>
-      </view>
+        <view class="table-row" wx:for="{{detail.formula_results}}" wx:key="formula_id">
+          <text class="col-code">{{item.formula_id}}</text>
+          <view class="col-name">
+            <view>{{item.name}}</view>
+            <view class="tiny" wx:if="{{item.message}}">{{item.message}}</view>
+          </view>
+          <text class="col-val">{{item.formatted || item.result}} {{item.unit}}</text>
+        </view>
+      </block>
+      <view class="muted" style="margin-top: 10rpx;">2.5D 布局图 / 光路图 / 拓扑图详见 HTML 与 PPT 方案书。</view>
     </view>
 
-    <view class="card" wx:if="{{detail.selected_hardware && detail.selected_hardware.length}}">
-      <view class="card-title">03 推荐硬件选型</view>
-      <view class="hw-item" wx:for="{{detail.selected_hardware}}" wx:key="index">
-        <view class="between">
-          <view class="hw-model grow">{{item.brand || '参数库未收录'}} {{item.model}}</view>
-          <view class="tag">{{item.category}}</view>
+    <view class="card">
+      <view class="card-title">03 硬件选型配置与兼容校核</view>
+      <block wx:if="{{detail.selected_hardware && detail.selected_hardware.length}}">
+        <view class="hw-item" wx:for="{{detail.selected_hardware}}" wx:key="index">
+          <view class="between">
+            <view class="hw-model grow">{{item.brand || '参数库未收录'}} {{item.model}}</view>
+            <view class="tag">{{item.category}}</view>
+          </view>
+          <view class="tiny" style="margin-top: 6rpx;">价格档位：{{item.price_tier || '参数库未收录'}}</view>
+          <view class="muted" style="margin-top: 6rpx;" wx:if="{{item.reason}}">{{item.reason}}</view>
         </view>
-        <view class="tiny" style="margin-top: 6rpx;">价格档位：{{item.price_tier || '参数库未收录'}}</view>
-        <view class="muted" style="margin-top: 6rpx;" wx:if="{{item.reason}}">{{item.reason}}</view>
-      </view>
+      </block>
+      <view class="empty" wx:else>暂无推荐硬件</view>
+      <block wx:if="{{detail.compatibility}}">
+        <view class="between" style="margin-top: 16rpx;">
+          <view class="hw-model">兼容互斥校核</view>
+          <view class="tag {{detail.compatibility.verdict === 'block' ? 'tag-warn' : 'tag-ok'}}">{{detail.compatibility.verdict === 'pass' ? '通过' : (detail.compatibility.verdict === 'block' ? '阻断' : '告警')}}</view>
+        </view>
+        <view class="tiny" style="margin-top: 6rpx;">{{detail.compatibility.summary}}</view>
+        <view class="notice notice-warn" style="margin-top: 10rpx; margin-bottom: 0;" wx:for="{{detail.compatibility.conflicts}}" wx:key="rule_id">
+          <view>[{{item.code}}] {{item.title}}</view>
+          <view class="tiny" style="margin-top: 4rpx;">{{item.message}}</view>
+          <view class="tiny" style="margin-top: 4rpx;" wx:if="{{item.suggestion}}">建议：{{item.suggestion}}</view>
+        </view>
+        <view class="tiny" style="margin-top: 8rpx;" wx:if="{{detail.compatibility.missing_attrs && detail.compatibility.missing_attrs.length}}">缺失参数（未猜值，已跳过相关规则）：{{detail.compatibility.missing_attrs}}</view>
+      </block>
+    </view>
+
+    <view class="card">
+      <view class="card-title">04 视觉工作流程与算法逻辑</view>
+      <block wx:if="{{detail.workflow_steps && detail.workflow_steps.length}}">
+        <view class="step" wx:for="{{detail.workflow_steps}}" wx:key="index">
+          <text class="step-no">{{index + 1}}</text>
+          <text class="grow">{{item}}</text>
+        </view>
+      </block>
+      <block wx:if="{{detail.algorithm_logic && detail.algorithm_logic.length}}">
+        <view class="muted" style="margin-top: 12rpx;">算法逻辑：</view>
+        <view class="bullet" wx:for="{{detail.algorithm_logic}}" wx:key="index">· {{item}}</view>
+      </block>
+      <view class="muted" wx:if="{{!detail.workflow_steps || !detail.workflow_steps.length}}">暂未填写流程步骤</view>
+    </view>
+
+    <view class="card" wx:if="{{detail.notes && detail.notes.length}}">
+      <view class="card-title">05 风险评估、兜底方案与验收要点</view>
+      <view class="bullet" wx:for="{{detail.notes}}" wx:key="index">· {{item}}</view>
     </view>
 
     <view class="card" wx:if="{{detail.bom && detail.bom.length}}">
-      <view class="card-title">04 硬件 BOM 清单</view>
+      <view class="card-title">06 系统配置清单（BOM）</view>
       <view class="bom-item" wx:for="{{detail.bom}}" wx:key="index">
         <view class="between">
           <view class="grow">
@@ -100,26 +149,6 @@
         </view>
         <view class="tiny" style="margin-top: 6rpx;" wx:if="{{item.key_params}}">关键参数：{{item.key_params}}</view>
       </view>
-    </view>
-
-    <view class="card" wx:if="{{detail.layout}}">
-      <view class="card-title">05 光学布局</view>
-      <view class="kv"><text class="kv-k">视野 FOV</text><text>{{detail.layout.fov_mm !== null && detail.layout.fov_mm !== undefined ? detail.layout.fov_mm + ' mm' : '待标定'}}</text></view>
-      <view class="kv"><text class="kv-k">工作距离 WD</text><text>{{detail.layout.working_distance_mm !== null && detail.layout.working_distance_mm !== undefined ? detail.layout.working_distance_mm + ' mm' : '待标定'}}</text></view>
-      <view class="muted" style="margin-top: 8rpx;" wx:if="{{detail.layout.notes}}">{{detail.layout.notes}}</view>
-    </view>
-
-    <view class="card" wx:if="{{detail.workflow_steps && detail.workflow_steps.length}}">
-      <view class="card-title">06 工作流程</view>
-      <view class="step" wx:for="{{detail.workflow_steps}}" wx:key="index">
-        <text class="step-no">{{index + 1}}</text>
-        <text class="grow">{{item}}</text>
-      </view>
-    </view>
-
-    <view class="card" wx:if="{{detail.notes && detail.notes.length}}">
-      <view class="card-title">注意事项</view>
-      <view class="bullet" wx:for="{{detail.notes}}" wx:key="index">· {{item}}</view>
     </view>
 
     <view class="card" wx:if="{{files.length}}">
