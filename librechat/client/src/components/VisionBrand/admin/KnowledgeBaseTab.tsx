@@ -1,25 +1,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
-import {
-  CheckCircle2,
-  Database,
-  Eye,
-  FileUp,
-  Network,
-  RefreshCw,
-  Trash2,
-  Upload,
-  XCircle,
-} from 'lucide-react';
 import { Button, Input, Spinner } from '@librechat/client';
+import { Database, Eye, FileUp, Network, RefreshCw, Trash2 } from 'lucide-react';
+import { AdminCard, EmptyBlock, LoadingBlock, SELECT_CLASS, StatusBadge } from './ui';
+import { adminFetch, type KbStatusData } from './api';
+import { useLocalize } from '~/hooks';
+import { Review } from './Review';
 import { cn } from '~/utils';
-import { adminFetch, type KbStatusData, type KbUploadResult } from './api';
-import {
-  AdminCard,
-  EmptyBlock,
-  LoadingBlock,
-  SELECT_CLASS,
-  StatusBadge,
-} from './ui';
 
 const DEFAULT_CATEGORIES = [
   '通用基础/原理',
@@ -54,8 +40,7 @@ export function KnowledgeBaseTab({
     preview: string;
   } | null>(null);
   const [parsing, setParsing] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [results, setResults] = useState<KbUploadResult[]>([]);
+  const t = useLocalize();
 
   const loadStatus = useCallback(
     async (silent = false) => {
@@ -94,11 +79,12 @@ export function KnowledgeBaseTab({
       }
       return merged;
     });
-    setResults([]);
+    setPreviewInfo(null);
     e.target.value = '';
   };
 
   const handlePreview = async (target: File) => {
+    setPreviewInfo(null);
     setParsing(true);
     try {
       const fd = new FormData();
@@ -116,46 +102,14 @@ export function KnowledgeBaseTab({
     }
   };
 
-  const handleBatchUpload = async () => {
-    if (files.length === 0) return;
-    setUploading(true);
-    setResults([]);
-    try {
-      const fd = new FormData();
-      fd.append('doc_type', docType);
-      fd.append('category', customCategory.trim() || category);
-      for (const f of files) {
-        fd.append('files', f);
-      }
-      const { data, message } = await adminFetch<{
-        results: KbUploadResult[];
-        succeeded: number;
-        total: number;
-      }>('/api/admin/kb/upload', token, { method: 'POST', body: fd });
-      setResults(data.results);
-      if (data.succeeded > 0) {
-        onNotify('success', message);
-        setFiles([]);
-        setPreviewInfo(null);
-        await loadStatus(true);
-        onMutated();
-      } else {
-        onNotify('error', `${message}，请检查文件格式或扫描版 PDF 文本质量`);
-      }
-    } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : '批量上传失败');
-    } finally {
-      setUploading(false);
-    }
-  };
-
   if (loading) {
     return <LoadingBlock text="正在连接 LightRAG 知识图谱服务..." />;
   }
 
   const sc = status?.status_counts ?? {};
   const processed = sc.processed ?? 0;
-  const inQueue = (sc.pending ?? 0) + (sc.processing ?? 0) + (sc.analyzing ?? 0) + (sc.parsing ?? 0);
+  const inQueue =
+    (sc.pending ?? 0) + (sc.processing ?? 0) + (sc.analyzing ?? 0) + (sc.parsing ?? 0);
   const failed = sc.failed ?? 0;
 
   return (
@@ -192,10 +146,22 @@ export function KnowledgeBaseTab({
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {[
-            { label: '已入库文档', value: processed, tone: 'text-emerald-600 dark:text-emerald-400' },
+            {
+              label: '已入库文档',
+              value: processed,
+              tone: 'text-emerald-600 dark:text-emerald-400',
+            },
             { label: '处理中队列', value: inQueue, tone: 'text-amber-600 dark:text-amber-400' },
-            { label: '解析失败', value: failed, tone: failed > 0 ? 'text-red-600 dark:text-red-400' : '' },
-            { label: '图谱实体节点', value: status?.node_count ?? 0, tone: 'text-blue-600 dark:text-blue-400' },
+            {
+              label: '解析失败',
+              value: failed,
+              tone: failed > 0 ? 'text-red-600 dark:text-red-400' : '',
+            },
+            {
+              label: '图谱实体节点',
+              value: status?.node_count ?? 0,
+              tone: 'text-blue-600 dark:text-blue-400',
+            },
             { label: '图谱关系边', value: status?.edge_count ?? 0, tone: '' },
           ].map((stat) => (
             <div
@@ -227,9 +193,7 @@ export function KnowledgeBaseTab({
         <AdminCard className="flex flex-col gap-4 lg:col-span-7">
           <div className="border-border-light border-b pb-3">
             <h2 className="text-sm font-semibold">上传文档至知识库（仅管理员）</h2>
-            <p className="text-text-secondary mt-0.5 text-xs">
-              支持批量上传厂商手册、选型规则、行业案例或 PPT 方案（.pdf / .docx / .pptx / .html / .md / .txt），系统自动提取文本并推送 LightRAG 建索引。
-            </p>
+            <p className="text-text-secondary mt-0.5 text-xs">{t('com_review_parse')}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -284,6 +248,7 @@ export function KnowledgeBaseTab({
               type="file"
               multiple
               accept=".pdf,.docx,.pptx,.html,.htm,.md,.txt"
+              disabled={parsing}
               onChange={handleFilePick}
               className="hidden"
             />
@@ -295,6 +260,7 @@ export function KnowledgeBaseTab({
                 <span className="font-medium">待上传文件队列 ({files.length})</span>
                 <button
                   type="button"
+                  disabled={parsing}
                   onClick={() => {
                     setFiles([]);
                     setPreviewInfo(null);
@@ -331,7 +297,11 @@ export function KnowledgeBaseTab({
                       <button
                         type="button"
                         aria-label={`移除 ${f.name}`}
-                        onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        disabled={parsing}
+                        onClick={() => {
+                          setPreviewInfo(null);
+                          setFiles((prev) => prev.filter((_, i) => i !== idx));
+                        }}
                         className="text-text-secondary hover:bg-surface-hover rounded p-1"
                       >
                         <Trash2 className="size-3.5" />
@@ -340,16 +310,6 @@ export function KnowledgeBaseTab({
                   </div>
                 ))}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                disabled={uploading}
-                onClick={() => void handleBatchUpload()}
-                className="bg-surface-inverted text-text-inverted hover:opacity-90 mt-1 h-9 gap-1.5"
-              >
-                {uploading ? <Spinner className="size-4" /> : <Upload className="size-4" />}
-                批量解析并推送至 LightRAG 知识库 ({files.length} 份)
-              </Button>
             </div>
           )}
 
@@ -365,30 +325,25 @@ export function KnowledgeBaseTab({
             </div>
           )}
 
-          {results.length > 0 && (
-            <div className="border-border-light flex flex-col gap-1.5 rounded-xl border p-3 text-xs">
-              <div className="font-semibold">本次批量入库结果</div>
-              {results.map((r) => (
-                <div key={r.filename} className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {r.ok ? (
-                      <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
-                    ) : (
-                      <XCircle className="size-3.5 shrink-0 text-red-500" />
-                    )}
-                    <span className="truncate font-medium">{r.filename}</span>
-                  </div>
-                  <span className="text-text-secondary shrink-0">
-                    {r.chars > 0 ? `${r.chars} 字 · ` : ''}
-                    {r.message}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
+          <Review
+            kind="knowledge"
+            token={token}
+            initial={previewInfo?.preview}
+            source={
+              previewInfo?.filename ??
+              [
+                customCategory.trim() || category.replaceAll('/', '、'),
+                docType.replaceAll('/', '、'),
+              ].join(' · ')
+            }
+            onDone={() => {
+              onMutated();
+              void loadStatus(true);
+            }}
+          />
         </AdminCard>
 
-        <AdminCard className="p-0 lg:col-span-5 overflow-hidden">
+        <AdminCard className="overflow-hidden p-0 lg:col-span-5">
           <div className="border-border-light flex items-center justify-between border-b px-5 py-3.5">
             <h2 className="text-sm font-semibold">最近知识库入库留痕</h2>
             <span className="text-text-secondary text-xs">

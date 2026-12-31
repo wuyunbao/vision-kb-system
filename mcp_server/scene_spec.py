@@ -40,6 +40,7 @@ class SceneSpec(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     title: str = "机器视觉系统布局与光路示意"
+    physical_station_count: int | None = Field(None, ge=1, le=6, description="组合选型中实际工位数，stations 按视角展示")
     stations: list[StationSpec] = Field(default_factory=list, max_length=6)
     controller_label: str = "光源控制器（待确认/未收录）"
     ipc_label: str = "工控机 / 视觉软件"

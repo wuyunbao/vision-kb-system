@@ -13,8 +13,12 @@ from typing import Any
 
 from sqlalchemy import Engine, bindparam, text
 
-from published_catalog import PUBLISHED_SQL
-from brand_catalog import ALLOWED_BRANDS, canonical_brand
+if __package__:
+    from .published_catalog import PUBLISHED_SQL
+    from .brand_catalog import ALLOWED_BRANDS, canonical_brand
+else:
+    from published_catalog import PUBLISHED_SQL
+    from brand_catalog import ALLOWED_BRANDS, canonical_brand
 ALLOWED_PRICE_TIERS: tuple[str, ...] = ("经济", "主流", "高端")
 NOT_FOUND_MESSAGE = "参数库未收录"
 
@@ -56,6 +60,8 @@ class HardwareCandidate:
     dimensions_mm: str | None
     drawing_path: str | None
     notes: str | None
+    product_id: str | None = None
+    variant_id: str | None = None
     score: float = 0.0
     reasons: list[str] = field(default_factory=list)
 
@@ -88,6 +94,8 @@ def validate_query(query: HardwareQuery) -> str | None:
 
 
 def _build_sql(query: HardwareQuery, published: bool = False) -> tuple[str, dict[str, Any]]:
+    if problem := validate_query(query):
+        raise ValueError(problem)
     clauses = ["1 = 1"]
     params: dict[str, Any] = {}
     if query.category:
@@ -124,6 +132,8 @@ def _build_sql(query: HardwareQuery, published: bool = False) -> tuple[str, dict
 
 def _to_candidate(row: Any) -> HardwareCandidate:
     return HardwareCandidate(
+        product_id=getattr(row, "product_id", None),
+        variant_id=getattr(row, "variant_id", None),
         brand=row.brand,
         model=row.model,
         category=row.category,

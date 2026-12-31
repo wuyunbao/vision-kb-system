@@ -1,4 +1,5 @@
 import { useLocalize } from '~/hooks';
+import QuoteDetails from './QuoteDetails';
 import { ExportButton, ExportPreview } from './ProtectedExport';
 import { memo, useState } from 'react';
 import { useAtom } from 'jotai';
@@ -148,6 +149,7 @@ const VisionSolutionPanel = memo(() => {
         </div>
       </div>
 
+      {!isInline && <QuoteDetails file={solution.html_url} />}
       <div className="relative flex-1 overflow-hidden bg-white">
         {isInline && solution.inlineHtml ? (
           <iframe

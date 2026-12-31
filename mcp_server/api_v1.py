@@ -10,16 +10,26 @@ from __future__ import annotations
 
 import os
 import uuid
+import re
 from dataclasses import asdict
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from collections.abc import Awaitable, Callable
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
 from sqlalchemy import Engine, create_engine, text
 
 from access import Principal, current_user
-from chat_gateway import get_unified_conversation_detail, list_unified_conversations, run_unified_chat
-from feasibility import RequirementInput, evaluate_feasibility
+from solution_quote import read_quote
+from chat_gateway import get_unified_conversation_detail, list_unified_conversations
+from chat_flow import chat
+from selection_plan import Plan
+from feasibility import RequirementInput
+from selection_guard import selection_gate
 from formulas import calculate_formula, catalog as formula_catalog
 from selector import ALLOWED_BRANDS, ALLOWED_PRICE_TIERS
 
@@ -91,29 +101,74 @@ class VisionChatRequest(BaseModel):
     structured_params: StructuredRequirement | None = None
     requirement: RequirementInput | None = None
     stream: bool = False
+    plan: Plan | None = None
+    action: Literal["restart", "select", "confirm", "consult"] | None = None
+    revision: int | None = Field(default=None, ge=0)
 
 
 def _get_engine() -> Engine | None:
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         return None
-    return create_engine(database_url, pool_pre_ping=True)
+    return create_engine(database_url, poolclass=NullPool, hide_parameters=True)
 
 
 def _redact_prices_if_needed(solution_json: dict[str, Any], user_role: str) -> dict[str, Any]:
-    """普通用户默认隐藏任何单价/总价明细，仅保留价格档位。"""
-    if user_role.upper() == "ADMIN":
-        return solution_json
+    """通用方案不承载商业明细，管理员也必须单独请求。"""
     return _without_prices(solution_json)
+
+
+def _commercial(key: str) -> bool:
+    name = re.sub(r"[^a-z0-9一-龥]", "", key.lower())
+    if name in {"pricetier", "价格档位", "报价档位", "quotestatus", "budgetstatus", "pricestatus"}:
+        return False
+    return name in {"total", "sum", "tax", "linetotal", "grandtotal", "nettotal"} or bool(re.search(
+        r"price|amount|subtotal|cost|discount|quotation|quote|money|total$|单价|总价|金额|小计|合计|报价|折扣|价格|含税价|未税价", name
+    ))
 
 
 def _without_prices(value: Any) -> Any:
     if isinstance(value, list):
         return [_without_prices(item) for item in value]
     if isinstance(value, dict):
-        return {k: _without_prices(v) for k, v in value.items()
-                if k.lower() not in {"price", "unit_price", "total_price", "price_detail", "unitprice", "totalprice"}}
+        return {k: _without_prices(v) for k, v in value.items() if k != "selection_ref" and not _commercial(k)}
     return value
+
+
+class _PrivateRoute(APIRoute):
+    """鉴权、查询失败同样不得缓存，也不向客户端透传异常。"""
+
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handle = super().get_route_handler()
+
+        async def private(request: Request) -> Response:
+            try:
+                result = await handle(request)
+            except HTTPException as exc:
+                result = JSONResponse(ApiResponse(code=exc.status_code, message=str(exc.detail)).model_dump(),
+                                      status_code=exc.status_code)
+            except (SQLAlchemyError, TimeoutError):
+                result = JSONResponse(ApiResponse(code=503, message="核价服务暂不可用").model_dump(), status_code=503)
+            result.headers["Cache-Control"] = "private, no-store"
+            return result
+
+        return private
+
+
+_prices = APIRouter(route_class=_PrivateRoute)
+
+
+@_prices.get("/solutions/{solution_id}/quote")
+def solution_quote(solution_id: int, user: Principal = Depends(current_user)) -> ApiResponse:
+    return ApiResponse(data=read_quote(_get_engine(), user, solution_id=solution_id))
+
+
+@_prices.get("/solution-files/{filename}/quote")
+def preview_quote(filename: str, user: Principal = Depends(current_user)) -> ApiResponse:
+    return ApiResponse(data=read_quote(_get_engine(), user, filename=filename))
+
+
+router.include_router(_prices)
 
 
 @router.get("/schema", response_model=ApiResponse)
@@ -165,35 +220,29 @@ def validate_and_calc(req: FormulaCalcRequest) -> ApiResponse:
 @router.post("/evaluate-feasibility", response_model=ApiResponse)
 def evaluate_feasibility_api(req: RequirementInput) -> ApiResponse:
     """Web/小程序统一需求门禁：无关问题拒答、缺参主动追问、物理与工程可行性判定。"""
-    verdict = evaluate_feasibility(req)
+    verdict = selection_gate(req)
     code = 0 if verdict.allow_selection else (4002 if verdict.verdict == "missing_params" else 4003)
     return ApiResponse(code=code, message=verdict.title, data=verdict.model_dump())
 
 
 @router.post("/chat", response_model=ApiResponse)
 def unified_chat(
-    req: VisionChatRequest,
+    req: VisionChatRequest, request: Request,
     x_client_type: str = Header(default="web", alias="X-Client-Type"),
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
     """Web/小程序统一对话接口：接入商业模型路由与 MongoDB 双端历史留痕。"""
-    client_type = req.client_type or x_client_type or "web"
-    structured = req.structured_params.model_dump(exclude_unset=True) if req.structured_params else None
-    result = run_unified_chat(
-        message=req.message,
-        user_id=user.email,
-        client_type=client_type,
-        conversation_id=req.conversation_id,
-        structured_params=structured,
-        requirement=req.requirement,
-    )
+    client_type = req.client_type if "client_type" in req.model_fields_set else x_client_type
+    if client_type not in ("web", "miniprogram"):
+        raise HTTPException(400, "客户端类型不支持")
+    result = chat(req, user.email, client_type, getattr(request.app.state, "selection", None))
     code = 5001 if result.get("degraded") else 0
     return ApiResponse(code=code, message="ok" if code == 0 else result["reply_markdown"], data=result)
 
 
 @router.get("/conversations", response_model=ApiResponse)
 def list_conversations(
-    client_type: str | None = None,
+    client_type: Literal["web", "miniprogram", ""] | None = None,
     limit: int = 20,
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
@@ -211,6 +260,38 @@ def get_conversation_detail(conversation_id: str, user: Principal = Depends(curr
     if detail is None:
         return ApiResponse(code=4041, message="会话不存在", data=None)
     return ApiResponse(data=detail)
+
+
+def _technical_match(engine: Engine) -> str:
+    """两服务独立部署。仅展开技术白名单的标量，关键词始终绑定到 :kw。"""
+    sqlite = engine.dialect.name == "sqlite"
+    like = "LIKE" if sqlite else "ILIKE"
+    fields = {
+        "selected_hardware": ("brand", "model", "category", "reason", "key_params"),
+        "bom": ("brand", "model", "category", "key_params", "note"),
+        "algorithm_recommendations": ("task", "region", "method", "decision", "basis"),
+    }
+    terms = [f"question {like} :kw"]
+    for name in ("title", "summary", "requirement_summary", "requirements"):
+        if sqlite:
+            terms.append(f"json_type(solution_json, '$.{name}')='text' AND solution_json->>'{name}' LIKE :kw")
+        else:
+            terms.append(f"jsonb_typeof(solution_json->'{name}')='string' AND solution_json->>'{name}' ILIKE :kw")
+    for name, keys in {"requirements": (), **fields}.items():
+        if sqlite:
+            source = f"json_each(CASE WHEN json_type(solution_json,'$.{name}')='array' THEN solution_json END, '$.{name}') AS e"
+            match = "e.type='text' AND e.value LIKE :kw"
+            if keys:
+                checks = [f"json_type(e.value,'$.{k}')='text' AND e.value->>'{k}' LIKE :kw" for k in keys]
+                match = "CASE WHEN e.type='object' THEN (" + " OR ".join(checks) + ") END"
+        else:
+            field = f"solution_json->'{name}'"
+            source = f"jsonb_array_elements(CASE WHEN jsonb_typeof({field})='array' THEN {field} END) AS e(v)"
+            match = "jsonb_typeof(v)='string' AND v #>> '{}' ILIKE :kw"
+            if keys:
+                match = " OR ".join(f"jsonb_typeof(v->'{k}')='string' AND v->>'{k}' ILIKE :kw" for k in keys)
+        terms.append(f"EXISTS (SELECT 1 FROM {source} WHERE {match})")
+    return "(" + " OR ".join(terms) + ")"
 
 
 @router.get("/solutions", response_model=ApiResponse)
@@ -238,15 +319,18 @@ def list_solutions(
         clauses.append("review_status = :review_status")
         params["review_status"] = review_status
     if keyword:
-        clauses.append("(COALESCE(question, '') ILIKE :kw OR solution_json::text ILIKE :kw)")
+        clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"
 
     sql = (
         "SELECT id, created_at, solution_category, user_email, question, solution_json, review_status "
         "FROM audit_logs WHERE " + " AND ".join(clauses) + " ORDER BY id DESC LIMIT :limit"
     )
-    with engine.connect() as conn:
-        rows = conn.execute(text(sql), params).mappings().all()
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text(sql), params).mappings().all()
+    except SQLAlchemyError:
+        raise HTTPException(503, "方案列表暂不可用") from None
 
     items = []
     for row in rows:
@@ -275,7 +359,7 @@ def get_solution_detail(
     solution_id: int,
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
-    """获取单份 01~06 结构化方案详情，按角色自动隔离单价字段。"""
+    """按归属获取单份 01~06 方案，商业明细仅走专用入口。"""
     engine = _get_engine()
     if engine is None:
         raise HTTPException(status_code=503, detail="数据库连接未配置")

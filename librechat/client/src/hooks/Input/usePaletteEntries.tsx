@@ -39,6 +39,7 @@ import { useAgentsMapContext, useBadgeRowContext } from '~/Providers';
 import { useSkillsInfiniteQuery } from '~/data-provider';
 import { ephemeralAgentByConvoId } from '~/store';
 import { favoriteKey } from './useToolFavorites';
+import { bindVision, canAutoBindVision, initialVisionSelection } from './visionMcpAutoBind';
 import useLocalize from '~/hooks/useLocalize';
 
 export type PaletteSection = 'tool' | 'skill' | 'mcp';
@@ -260,32 +261,17 @@ export default function usePaletteEntries({
     [pendingManualSkills, setEphemeralAgent, setPendingManualSkills],
   );
 
-  // 前端隐藏 MCP 入口时，默认静默挂载已连接的 vision-kb 工具服务，确保直接对话也能自动调用视觉工具
-  const autoBoundMcpRef = useRef<string | null>(null);
+  const manager = context?.mcpServerManager;
+  const storageContextKey = context?.storageContextKey;
+  const selectionRef = useRef<ReturnType<typeof initialVisionSelection> | null>(null);
   useEffect(() => {
-    if (!enabled || !canUseMcp || !context?.mcpServerManager) {
-      return;
+    // Snapshot before discovery completes, while this tab is initializing its selection.
+    const initial = initialVisionSelection(selectionRef.current, conversationId, storageContextKey);
+    selectionRef.current = initial;
+    if (!initial.stored && canAutoBindVision(manager, enabled, toolsEnabled, canUseMcp)) {
+      setEphemeralAgent(bindVision);
     }
-    const { selectableServers, connectionStatus, mcpValues } = context.mcpServerManager;
-    const visionServer = selectableServers?.find((s) => s.serverName === 'vision-kb');
-    if (!visionServer || connectionStatus?.['vision-kb']?.connectionState !== 'connected') {
-      return;
-    }
-    const bindKey = `${conversationId || 'new'}`;
-    if (autoBoundMcpRef.current === bindKey) {
-      return;
-    }
-    if (!mcpValues || mcpValues.length === 0) {
-      autoBoundMcpRef.current = bindKey;
-      setEphemeralAgent((agent) => {
-        const current = agent?.mcp ?? [];
-        if (current.includes('vision-kb')) {
-          return agent;
-        }
-        return { ...(agent ?? {}), mcp: [...current, 'vision-kb'] };
-      });
-    }
-  }, [enabled, canUseMcp, context?.mcpServerManager, conversationId, setEphemeralAgent]);
+  }, [manager, enabled, toolsEnabled, canUseMcp, conversationId, storageContextKey, setEphemeralAgent]);
 
   // 技能自动调用能力后台默认常开，不在输入框下方展示多余开关气泡
   useEffect(() => {

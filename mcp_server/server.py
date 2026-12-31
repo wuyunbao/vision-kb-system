@@ -1,22 +1,21 @@
-"""机器视觉智能问答与选型系统 FastMCP 工具服务 + FastAPI 导出下载服务。
-
-职责边界：仅负责 MCP 工具注册、HTTP 路由与 audit_logs 统一审计装饰器；
-公式计算在 formulas.py，硬件查询在 selector.py，渲染导出在 renderer.py。
-"""
+"""机器视觉智能问答与选型系统 FastMCP 工具服务 + FastAPI 导出下载服务。"""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
-import traceback
 from contextvars import ContextVar
 from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
 from typing import Any, Callable
 
-import httpx
+import native_review
+import image_tool
+import retrieval_client
+from fastmcp.tools import ToolResult
+from image_retrieval_contracts import ImagePlan, ImageQuery, ImageResult
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,15 +24,20 @@ from fastmcp import FastMCP
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine, text
 
+from audit_fields import _json_default, _extract_question, _infer_solution_category
 from access import is_mcp_authorized, Principal, can_download, current_user, trusted_email
+from chat_flow import Tools, receipt
 from api_v1 import router as vision_v1_router
-from feasibility import RequirementInput, evaluate_feasibility
-from selection_guard import check_requirement
+from feasibility import RequirementInput
+from selection_delivery import export_selected, prepare
+from selection_plan import Plan
+from selection_guard import check_requirement, selection_gate
 from formulas import FormulaResult, calculate_formula, catalog
 from renderer import SolutionPayload, render_solution
 from selector import HardwareQuery, SelectionResult, query_hardware
 
-ALLOWED_LIGHTRAG_MODES = {"local", "global", "hybrid", "naive", "mix"}
+ALLOWED_LIGHTRAG_MODES = retrieval_client.MODES
+RETRIEVAL_POLICY: retrieval_client.IdentityPolicy | None = None
 _ENGINE: Engine | None = None
 _CURRENT_USER_EMAIL: ContextVar[str] = ContextVar("current_user_email", default="")
 
@@ -45,63 +49,17 @@ def _get_engine() -> Engine | None:
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         return None
-    _ENGINE = create_engine(database_url, pool_pre_ping=True)
+    _ENGINE = create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
     return _ENGINE
 
 
-def _json_default(value: Any) -> Any:
-    if isinstance(value, BaseModel):
-        return value.model_dump()
-    return str(value)
-
-
-def _extract_question(args: dict[str, Any]) -> str | None:
-    for key in ("question", "query", "raw_question"):
-        val = args.get(key)
-        if isinstance(val, str) and val.strip():
-            return val.strip()[:2000]
-    req_obj = args.get("requirement")
-    if isinstance(req_obj, BaseModel) and getattr(req_obj, "raw_question", ""):
-        return str(getattr(req_obj, "raw_question"))[:2000]
-    if isinstance(req_obj, dict) and req_obj.get("raw_question"):
-        return str(req_obj["raw_question"])[:2000]
-    sol = args.get("solution")
-    title = getattr(sol, "title", None) if isinstance(sol, BaseModel) else (sol.get("title") if isinstance(sol, dict) else None)
-    return str(title)[:2000] if isinstance(title, str) and title else None
-
-
-def _infer_solution_category(tool_name: str, solution_json: Any) -> str:
-    """根据方案标题与需求概要自动归类，便于管理员后台按类别检索管理。"""
-    if tool_name != "render_and_export_solution" or not isinstance(solution_json, dict):
-        return "未分类"
-    text_blob = " ".join(str(solution_json.get(k) or "") for k in ("title", "requirement_summary", "solution_overview"))
-    rules = (
-        ("多工位复合方案", ("多工位", "复合", "双工位")),
-        ("3D轮廓/拆垛", ("3D", "3d", "拆垛", "点云", "结构光", "线激光", "深度")),
-        ("尺寸测量", ("尺寸", "测量", "公差", "亚像素", "外径", "内径")),
-        ("定位引导", ("定位", "引导", "抓取", "对位", "拆码垛")),
-        ("读码识别", ("读码", "条码", "二维码", "OCR", "字符识别")),
-        ("表面缺陷检测", ("缺陷", "划痕", "瑕疵", "外观", "脏污", "表面")),
-    )
-    for category, keywords in rules:
-        if any(kw in text_blob for kw in keywords):
-            return category
-    return "未分类"
-
-
-def _write_audit(
-    tool_name: str,
-    args: dict[str, Any],
-    missing_fields: list[str],
-    result_summary: str | None,
-    solution_json: Any,
-    error_message: str | None,
-) -> None:
-    """写入 audit_logs；审计失败不影响工具主流程。"""
+def _write_audit(tool_name: str, args: dict[str, Any], missing_fields: list[str],
+                 result_summary: str | None, solution_json: Any, error_message: str | None) -> bool:
+    """事务提交后才可确认导出文件归属。"""
     engine = _get_engine()
     if engine is None:
         print("[audit] DATABASE_URL 未配置，跳过审计日志", file=sys.stderr)
-        return
+        return False
     params = {
         "question": _extract_question(args),
         "tool_name": tool_name,
@@ -123,9 +81,36 @@ def _write_audit(
     )
     try:
         with engine.begin() as conn:
-            conn.execute(sql, params)
+            inserted = conn.execute(text(sql.text + " RETURNING id") if receipt.get() is not None else sql, params)
+            key = inserted.scalar_one() if receipt.get() is not None else None
+        if key is not None:
+            receipt.set(key)
+        return inserted.rowcount != 0
     except Exception as exc:  # noqa: BLE001 - 审计降级必须不影响业务返回
         print(f"[audit] 写入 audit_logs 失败: {type(exc).__name__}", file=sys.stderr)
+        return False
+
+
+def _audited_search(fn: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
+    token = retrieval_client.TRACE.set(None)
+    try:
+        if not args and "question" not in kwargs:
+            kwargs["question"] = ""
+        try:
+            result = fn(*args, **kwargs)
+        except Exception:
+            result = retrieval_client.failure("internal")
+        mode = args[1] if len(args) > 1 else kwargs.get("mode", "hybrid")
+        limit = args[2] if len(args) > 2 else kwargs.get("top_k", 8)
+        try:
+            fields = retrieval_client.audit_fields(mode, limit, result)
+            _write_audit("search_knowledge_graph", fields, result.get("missing_fields", []),
+                         result.get("retrieval_status", result["status"]), None, result.get("error_code"))
+        except Exception:
+            print("[audit] 检索审计不可用", file=sys.stderr)
+        return result
+    finally:
+        retrieval_client.TRACE.reset(token)
 
 
 def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
@@ -134,17 +119,20 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         @wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
+            if tool_name == "search_knowledge_graph":
+                return _audited_search(fn, *args, **kwargs)
             missing: list[str] = []
             solution_json: Any = None
             summary: str | None = None
             error_message: str | None = None
             try:
-                result = fn(*args, **kwargs)
+                issue = native_review.guard(tool_name, kwargs, _CURRENT_USER_EMAIL.get(""), _get_engine)
+                result = dict(status="clarify", message=issue, missing_fields=[issue]) if issue else fn(*args, **kwargs)
                 if isinstance(result, dict):
                     raw_missing = result.get("missing_fields")
                     if isinstance(raw_missing, list):
                         missing = [str(item) for item in raw_missing]
-                    summary = str(result.get("message") or result.get("status") or "ok")[:500]
+                    summary = str(result.get("selection_ref") or result.get("message") or result.get("status") or "ok")[:500]
                     solution_json = result.get("solution")
                     if solution_json is None and tool_name == "render_and_export_solution" and result.get("status") in ("ok", "partial"):
                         raw_solution = kwargs.get("solution", args[0] if args else None)
@@ -153,51 +141,48 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                         elif isinstance(raw_solution, dict):
                             solution_json = SolutionPayload.model_validate(raw_solution).model_dump()
                     if tool_name == "render_and_export_solution" and result.get("status") in ("ok", "partial") and isinstance(solution_json, dict):
-                        solution_json = {
-                            **solution_json,
-                            "html_url": result.get("html_url"),
-                            "docx_url": result.get("docx_url"),
-                            "xlsx_url": result.get("xlsx_url"),
-                            "pptx_url": result.get("pptx_url"),
+                        solution_json = {**solution_json,
+                            **{k: result.get(k) for k in ("html_url", "docx_url", "xlsx_url", "pptx_url")},
                             "pptx_warnings": result.get("pptx_warnings", []),
                             "export_status": result["status"],
                             "export_message": result.get("message"),
                         }
                     if result.get("status") in ("error", "partial"):
                         error_message = str(result.get("message") or "tool error")[:1000]
-                return result
-            except Exception as exc:  # noqa: BLE001 - 对外统一返回结构化错误，不裸露堆栈
-                error_message = f"{type(exc).__name__}: {exc}"[:1000]
-                print(f"[tool:{tool_name}] 执行异常:\n{traceback.format_exc()}", file=sys.stderr)
-                return {
-                    "status": "error",
-                    "message": "工具执行发生内部异常，请检查必填参数或稍后重试",
-                    "missing_fields": missing,
-                }
-            finally:
-                _write_audit(tool_name, kwargs, missing, summary, solution_json, error_message)
+            except Exception as exc:
+                error_message = type(exc).__name__
+                result = {"status": "error", "message": "工具执行发生内部异常，请检查必填参数或稍后重试",
+                          "missing_fields": missing}
+            try:
+                saved = _write_audit(tool_name, native_review.audited_args(kwargs), missing, summary, solution_json, error_message)
+            except Exception:
+                print("[audit] 审计不可用", file=sys.stderr)
+                saved = False
+            if tool_name == "render_and_export_solution" and result.get("status") in ("ok", "partial"):
+                if not saved or not solution_json or not result.get("html_url") or not _CURRENT_USER_EMAIL.get():
+                    return {"status": "error", "message": "方案交付未完成，暂时无法授权预览或下载，请稍后重试。"}
+            return result
 
         return wrapper
 
     return decorator
 
 
-mcp = FastMCP("vision-kb-mcp")
-
-
-@mcp.tool()
 @audited("evaluate_requirement_feasibility")
-def evaluate_requirement_feasibility(requirement: RequirementInput) -> dict[str, Any]:
-    """【选型前必调门禁工具】核验用户需求是否属于工业视觉范围、核心参数是否齐备（缺参返回主动追问清单）、以及选型物理与工程可行性（违背单芯片分辨率上限、衍射极限、测量能力比 R<5、接口带宽、运动拖影或3D成像规律时返回 infeasible 阻断选型并给出定量理由与替代方向）。"""
-    req_obj = requirement if isinstance(requirement, RequirementInput) else RequirementInput.model_validate(requirement)
-    verdict = evaluate_feasibility(req_obj)
-    data = verdict.model_dump()
-    data["status"] = "ok" if verdict.allow_selection else verdict.verdict
-    data["message"] = verdict.title
-    return data
+def evaluate_requirement_feasibility(requirement: RequirementInput | None = None, plan: Plan | None = None) -> dict[str, Any]:
+    """【选型前门禁】仅用已确认条件。clarify 或 missing_params 表示门禁未通过，逐项追问全部必填条件（含期望输出），不得改写同一事实重试；通过后直接进入下一步。节拍不能推定拍数，本工具不核价。整套限额或比选使用 plan.budget，不询问厂商单价。按任务选型时仅填 plan，同一视角共用采集条件，分视角独立校核。旧单任务填 requirement。核验用户需求是否属于工业视觉范围、核心参数是否齐备（缺参返回主动追问清单）、以及选型物理与工程可行性（违背单芯片分辨率上限、衍射极限、测量能力比 R<5、接口带宽、运动拖影或3D成像规律时返回 infeasible 阻断选型并给出定量理由与替代方向）。"""
+    if (plan is None) == (requirement is None):
+        return {"status": "clarify", "message": "请只提交 plan 或 requirement 之一"}
+    if plan is not None:
+        return prepare(plan, None, evaluate=True)[0]
+    req_obj = RequirementInput.model_validate(requirement)
+    verdict = selection_gate(req_obj)
+    data = dict(verdict.model_dump(), status="ok" if verdict.allow_selection else verdict.verdict)
+    if "shots_per_part" in verdict.missing_fields:
+        data["pending_capture"] = "单件拍摄次数未确认，不可据节拍推算帧率或正式选型。"
+    return dict(data, message=verdict.title, pricing_status="尚未核价")
 
 
-@mcp.tool()
 @audited("calc_vision_formula")
 def calc_vision_formula(
     formula_id: str = "F01",
@@ -221,20 +206,24 @@ def calc_vision_formula(
     return payload
 
 
-@mcp.tool()
 @audited("query_hardware_sql")
 def query_hardware_sql(
-    category: str | None = None,
-    brand: str | None = None,
+    category: str | None = None, brand: str | None = None,
     min_resolution_w: int | None = None,
     interface: str | None = None,
-    price_tier: str | None = None,
-    keyword: str | None = None,
+    price_tier: str | None = None, keyword: str | None = None,
     limit: int = 5,
     requirement: RequirementInput | None = None,
+    plan: Plan | None = None,
 ) -> dict[str, Any]:
-    """【仅限工业机器视觉硬件选型】查询 PostgreSQL 硬件参数表并返回推荐型号、价格档位与尺寸图路径；未命中统一返回“参数库未收录”。非工业视觉硬件选型场景严禁调用。"""
-    checked = check_requirement(requirement)
+    """【工业机器视觉硬件选型】规格 fps 是额定值，不代表现场实测。预算比选保持 plan.budget，核价仅返回定性结论。组合方案只传门禁确认的 plan，返回真实选型及 selection_ref，缺项不导出。已知型号查参数用 search_knowledge_graph。查询 PostgreSQL 硬件参数表并返回推荐型号、价格档位与尺寸图路径；未命中统一返回“参数库未收录”。非工业视觉硬件选型场景严禁调用。"""
+    if plan is not None:
+        if limit != 5:
+            return {"status": "clarify", "message": "plan 不能混用查表条数 limit，整套预算请填 plan.budget.limit 并注明单位。"}
+        if any(x is not None for x in (category, brand, min_resolution_w, interface, price_tier, keyword, requirement)):
+            return {"status":"clarify", "message":"组合限制请写入 plan，不能混用单项参数"}
+        return prepare(plan, _get_engine(), email=_CURRENT_USER_EMAIL.get())[0]
+    checked = check_requirement(requirement, formal=True)
     if checked["status"] != "ok":
         return checked
     engine = _get_engine()
@@ -246,7 +235,7 @@ def query_hardware_sql(
         return {"status": "rejected", "message": "接口与锁定需求不符"}
     query = HardwareQuery(
         category=category or None,
-        brand=brand or None,
+        brand=brand,
         min_resolution_w=max(min_resolution_w or 0, metrics["required_pixels_x"]) if camera else min_resolution_w,
         min_resolution_h=metrics.get("required_pixels_y") if camera else None,
         locked_w=requirement.locked_resolution_w if camera else None,
@@ -262,59 +251,46 @@ def query_hardware_sql(
     return payload
 
 
-@mcp.tool()
 @audited("search_knowledge_graph")
 def search_knowledge_graph(question: str, mode: str = "hybrid", top_k: int = 8) -> dict[str, Any]:
-    """【仅限工业机器视觉知识检索】通过 HTTP 调用 LightRAG 混合检索接口，返回机器视觉行业经验、打光与故障知识。非机器视觉专业问答严禁调用。"""
-    if not question or not question.strip():
-        return {"status": "missing_fields", "message": "缺失参数: question", "missing_fields": ["question"]}
-    if mode not in ALLOWED_LIGHTRAG_MODES:
-        return {"status": "invalid_mode", "message": "检索模式仅支持 local/global/hybrid/naive/mix"}
-    base_url = (os.getenv("LIGHTRAG_BASE_URL") or "").rstrip("/")
-    if not base_url:
-        return {"status": "error", "message": "知识图谱服务地址未配置（LIGHTRAG_BASE_URL）"}
-    timeout = float(os.getenv("LIGHTRAG_TIMEOUT_SECONDS") or "60")
-    headers = {"Content-Type": "application/json"}
-    api_key = os.getenv("LIGHTRAG_API_KEY")
-    if api_key:
-        headers["X-API-Key"] = api_key
-    body = {"query": question.strip(), "mode": mode, "top_k": max(1, min(top_k, 50))}
-    try:
-        with httpx.Client(timeout=timeout) as client:
-            response = client.post(f"{base_url}/query", json=body, headers=headers)
-        response.raise_for_status()
-        data = response.json()
-    except httpx.TimeoutException:
-        return {"status": "error", "message": "知识图谱检索超时，请稍后重试或缩小问题范围"}
-    except httpx.HTTPStatusError as exc:
-        return {"status": "error", "message": f"知识图谱服务返回异常状态码 {exc.response.status_code}"}
-    except (httpx.RequestError, ValueError):
-        return {"status": "error", "message": "知识图谱检索服务暂不可用，请检查 LightRAG 容器状态"}
-    references = data.get("references") if isinstance(data, dict) else None
-    return {
-        "status": "ok",
-        "message": "知识图谱检索完成",
-        "mode": mode,
-        "answer": data.get("response", "") if isinstance(data, dict) else "",
-        "references": references[:10] if isinstance(references, list) else [],
-    }
+    """【仅限工业机器视觉知识检索】已知型号查参数、接口、规格，以及手册原文、案例和故障问答均用此工具。
+    已知型号查参数不属于硬件选型，不调用 query_hardware_sql。question 原样传用户问题，不添加示例、猜测值或搜索词。
+    独立的手册问题不附加上文型号。文字查询仅保留型号和参数问题。
+    clarify 时列出可区分的选项并等待用户选择，不猜测。用户自然补答后按候选特征唯一匹配，
+    在原问题末尾附加【规格ID=所选候选ID】重新调用，不能直接用澄清内容作答。
+    跨调用按 document_id 和 revision 识别同一文档同一版本，evidence_id 仅区分出处。保留每处原文、位置和缺项提示，不猜版本。
+    """
+    return retrieval_client.search(question, mode, top_k, policy=_ACTIVE.get(RETRIEVAL_POLICY))
 
 
-@mcp.tool()
+def search_vision_images(request: ImageQuery | ImagePlan) -> ToolResult:
+    """机器视觉查图。用户要尺寸图、手册插图、安装图、接线图或行业案例配图时使用。
+    request 填 question 或 model，可选品牌、类别、已知规格和 top_k；多项用 queries（最多4项）。
+    纯知识和排障请用 search_knowledge_graph。遇 clarify 按缺失字段追问，不猜型号或参数。
+    已知型号查尺寸图优先传单个 request，保留上文明确型号。不为纯文字手册问题查图。
+    命中时界面可凭引用展示图片；共享或示意不妨碍展示，须提示适用限制，不据此推断参数。
+    不输出内部标识、路径或清单。未命中不替换型号。仅返回图片元数据，不能读取、绘制或反查上传图片。
+    """
+    result = image_tool.execute(request, _ACTIVE.get(RETRIEVAL_POLICY), _write_audit)
+    return ToolResult(content=image_tool.summary(result), structured_content=result.model_dump(mode="json"))
+
+
 @audited("render_and_export_solution")
-def render_and_export_solution(solution: SolutionPayload, requirement: RequirementInput | None = None) -> dict[str, Any]:
-    """【仅限工业机器视觉方案书导出】仅当用户明确要求生成工业机器视觉检测/定位/识别方案书（包含硬件选型、BOM 或光学计算）时调用，且每轮对话最多调用 1 次。严禁在游戏/Three.js 3D 建模、通用 SVG/HTML 绘图、日常编程或闲聊中调用！"""
+def render_and_export_solution(solution: SolutionPayload | None = None, requirement: RequirementInput | None = None,
+                               selection_ref: str | None = None) -> dict[str, Any]:
+    """【仅限工业机器视觉方案书导出】组合方案只传 query_hardware_sql 返回的 selection_ref，不填 solution 和 requirement。仅当用户明确要求生成工业机器视觉检测/定位/识别方案书（包含硬件选型、BOM 或光学计算）时调用，且每轮对话最多调用 1 次。严禁在游戏/Three.js 3D 建模、通用 SVG/HTML 绘图、日常编程或闲聊中调用！"""
+    if selection_ref is not None:
+        if solution is not None or requirement is not None:
+            return {"status":"rejected", "message":"组合方案由服务端复核生成，不接受手填清单"}
+        return export_selected(_get_engine(), _CURRENT_USER_EMAIL.get(), selection_ref)
     try:
         payload = SolutionPayload.model_validate(solution)
     except ValidationError as exc:
         fields = [".".join(str(part) for part in err["loc"]) for err in exc.errors()]
         return {"status": "invalid_solution", "message": "方案 JSON 校验失败", "missing_fields": fields}
     if not payload.selected_hardware and not payload.bom and not payload.formula_results:
-        return {
-            "status": "rejected",
-            "message": "本工具仅用于导出包含硬件选型、BOM 或光学计算结果的工业机器视觉方案书；非视觉方案任务请直接回复，切勿调用此工具。",
-        }
-    checked = check_requirement(requirement, payload)
+        return {"status": "rejected", "message": "仅允许导出包含硬件选型、BOM 或光学计算结果的视觉方案"}
+    checked = check_requirement(requirement, payload, formal=bool(payload.selected_hardware or payload.bom))
     if checked["status"] != "ok":
         return checked
     if not _CURRENT_USER_EMAIL.get():
@@ -337,11 +313,9 @@ async def _health() -> dict[str, Any]:
     return {"status": "ok", "service": "vision-kb-mcp", "database_ok": database_ok}
 
 
-mcp_http_app = mcp.http_app(path="/mcp", transport="streamable-http", stateless_http=True)
-api = FastAPI(title="Vision KB MCP Server", lifespan=mcp_http_app.lifespan)
+_ACTIVE: ContextVar[retrieval_client.IdentityPolicy | None] = ContextVar("retrieval_policy")
 
 
-@api.middleware("http")
 async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) -> Any:
     """可选 MCP_API_KEY 鉴权 + 透传 X-User-Email 写入审计留痕。"""
     expected_key = (os.getenv("MCP_API_KEY") or "").strip()
@@ -351,24 +325,16 @@ async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) ->
             return JSONResponse(status_code=401, content={"detail": "MCP API Key 缺失或无效"})
     user_email = trusted_email(request) if is_mcp_path else ""
     token = _CURRENT_USER_EMAIL.set(user_email)
+    branch = native_review.REQUEST.set(request if is_mcp_path else None)
+    active = _ACTIVE.set(request.app.state.retrieval_policy)
     try:
         return await call_next(request)
     finally:
+        native_review.REQUEST.reset(branch)
+        _ACTIVE.reset(active)
         _CURRENT_USER_EMAIL.reset(token)
 
 
-api.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-    expose_headers=["Mcp-Session-Id"],
-)
-api.add_api_route("/health", _health, methods=["GET"])
-api.include_router(vision_v1_router)
-
-
-@api.get("/exports/{filename}")
 def download_export(filename: str, user: Principal = Depends(current_user)) -> FileResponse:
     """静态导出文件访问（HTML 内联渲染供右侧 iframe 预览，DOCX/XLSX 附件下载，带目录穿越防护）。"""
     if "/" in filename or "\\" in filename or ".." in filename:
@@ -382,7 +348,50 @@ def download_export(filename: str, user: Principal = Depends(current_user)) -> F
     return FileResponse(str(target), filename=filename)
 
 
-api.mount("/", mcp_http_app)
+def _application(mcp: FastMCP, policy: retrieval_client.IdentityPolicy | None) -> FastAPI:
+    # 注册表与授权策略同属一个应用，发布工厂不得改变默认入口的能力。
+    for tool in (evaluate_requirement_feasibility, calc_vision_formula, query_hardware_sql,
+                 search_knowledge_graph, render_and_export_solution):
+        if policy is not None and tool is search_knowledge_graph:
+            description = f"{tool.__doc__}\n同时要图时另调 search_vision_images。"
+            mcp.tool(description=description)(tool)
+        else:
+            mcp.tool()(tool)
+    if policy is not None:
+        mcp.tool(output_schema=ImageResult.model_json_schema())(search_vision_images)
+    transport = mcp.http_app(path="/mcp", transport="streamable-http", stateless_http=True)
+    api = FastAPI(title="Vision KB MCP Server", lifespan=transport.lifespan)
+    api.state.retrieval_policy = policy
+    api.state.selection = Tools(_CURRENT_USER_EMAIL, evaluate_requirement_feasibility,
+                                query_hardware_sql, render_and_export_solution)
+    api.middleware("http")(_mcp_api_key_guard)
+    api.add_middleware(CORSMiddleware, allow_origins=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
+    api.add_api_route("/health", _health, methods=["GET"])
+    api.include_router(vision_v1_router)
+    api.add_api_route("/exports/{filename}", download_export, methods=["GET"])
+    api.mount("/", transport)
+    return api
+
+
+mcp = FastMCP("vision-kb-mcp")
+api = _application(mcp, None)
+
+
+def published_app() -> FastAPI:
+    """仅由独立 Uvicorn 工厂启动，使用原工具、审计和生命周期。"""
+    from brand_catalog import ALLOWED_BRANDS as team_brands
+    from brand_config import ALLOWED_BRANDS as published_brands
+    from retrieval_identity import published_policy
+
+    if set(team_brands) != set(published_brands):
+        raise RuntimeError("发布与选型标准品牌不一致")
+    keys = ("MCP_API_KEY", "VISION_MCP_IDENTITY_KEY", "VISION_MCP_TOKEN", "VISION_RAG_TOKEN", "LIGHTRAG_API_KEY")
+    values = [os.getenv(name, "").strip() for name in keys]
+    if not all(values) or len(set(values)) != len(keys):
+        raise RuntimeError("发布模式需要独立的 MCP、身份、委托及 RAG 服务凭据")
+    return _application(FastMCP("vision-kb-mcp"), published_policy())
 
 
 if __name__ == "__main__":

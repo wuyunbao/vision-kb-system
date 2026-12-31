@@ -1,17 +1,31 @@
 """正式选型与交付使用同一份需求和判定。"""
 from typing import Any
 
-from feasibility import RequirementInput, evaluate_feasibility, detect_out_of_scope_text
+from feasibility import FeasibilityVerdict, RequirementInput, evaluate_feasibility, detect_out_of_scope_text
 from formulas import calculate_formula
 from solution_models import FormulaSummary, SolutionPayload
 
 
-def check_requirement(req: RequirementInput | None, payload: SolutionPayload | None = None) -> dict[str, Any]:
+def selection_gate(req: RequirementInput) -> FeasibilityVerdict:
+    """保留可计算的指标。缺拍数时初步测算不能授权正式选型。"""
+    result = evaluate_feasibility(req)
+    if (req.scene_mode != "linescan" and req.shots_per_part is None
+            and (result.allow_selection or result.verdict == "missing_params")):
+        result.verdict = "missing_params"
+        result.allow_selection = False
+        result.title = "需求尚未齐备，请补充必填条件后再选型"
+        result.missing_fields.append("shots_per_part")
+        result.follow_up_questions.append("请确认每件拍摄次数，不能从速度或节拍推定。")
+    return result
+
+
+def check_requirement(req: RequirementInput | None, payload: SolutionPayload | None = None,
+                      *, formal: bool = False) -> dict[str, Any]:
     if req is None:
         return {"status": "rejected", "message": "请提交结构化需求", "missing_fields": ["requirement"]}
-    verdict = evaluate_feasibility(req)
+    verdict = selection_gate(req) if formal else evaluate_feasibility(req)
     if not verdict.allow_selection:
-        return {"status": "rejected", "message": verdict.title + "，" + "；".join(verdict.reasons),
+        return {"status": "rejected", "message": "，".join([verdict.title, *verdict.reasons]),
                 **verdict.model_dump()}
     if payload is not None:
         reason = _align_layout(payload, req)
@@ -23,6 +37,8 @@ def check_requirement(req: RequirementInput | None, payload: SolutionPayload | N
 
 
 def _align_layout(payload: SolutionPayload, req: RequirementInput) -> str | None:
+    if reason := payload.legacy_conflict():
+        return reason
     blocked = detect_out_of_scope_text(" ".join([payload.title, payload.summary, *payload.requirements]))
     if blocked:
         return blocked.title

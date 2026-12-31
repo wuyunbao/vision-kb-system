@@ -1,9 +1,12 @@
 """服务端身份验证和导出文件授权。"""
 import hmac
+import re
 import os
 from dataclasses import dataclass
 
 import httpx
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 from fastapi import HTTPException, Request
 from sqlalchemy import Engine, text
 
@@ -39,9 +42,21 @@ def current_user(request: Request) -> Principal:
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(503, "登录验证服务暂不可用") from exc
     email = data.get("email") if isinstance(data, dict) else None
-    if not isinstance(email, str) or "@" not in email:
-        raise HTTPException(401, "账号缺少邮箱")
-    return Principal(email.strip().lower(), data.get("role") == "ADMIN")
+    role = data.get("role") if isinstance(data, dict) else None
+    if (not isinstance(email, str) or not re.fullmatch(r"[^@\s\x00-\x1f]+@[^@\s\x00-\x1f]+", email.strip())
+            or not isinstance(role, str) or role not in ("USER", "ADMIN")):
+        raise HTTPException(401, "登录身份不完整")
+    email = email.strip().lower()
+    admin = role == "ADMIN"
+    # LibreChat 可启用用户缓存，管理员能力不能沿用缓存中的旧角色。
+    if admin and (uri := os.getenv("MONGO_URI")):
+        try:
+            with MongoClient(uri, timeoutMS=2500) as client:
+                users = client.get_default_database()["users"]
+                admin = bool(users.find_one({"email": email, "role": "ADMIN"}, {"_id": 1}))
+        except (PyMongoError, ValueError):
+            raise HTTPException(503, "角色验证暂不可用") from None
+    return Principal(email, admin)
 
 
 def can_download(engine: Engine | None, user: Principal, filename: str) -> bool:

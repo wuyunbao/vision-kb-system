@@ -17,30 +17,27 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
+from material import UnsafeMaterial, clean
+from advice import generate_audit_optimization_advice, generate_diff_attribution_advice
+from publication import Conflict, scope
+from review import Decision, decide
 from feedback_config_service import (
+    review_source,
     add_terminology_term,
     extract_uploaded_text,
-    generate_audit_optimization_advice,
-    generate_diff_attribution_advice,
     get_terminology,
     list_skills,
     list_weights,
-    publish_all_skills_to_all_users,
-    push_text_to_lightrag,
     read_skill,
     review_audit_log,
-    save_skill,
-    save_weights,
 )
-from kb_service import extract_document_text, get_lightrag_status, ingest_kb_document
+from kb_service import extract_document_text, get_lightrag_status
 from schemas import (
     AddTermBody,
     CreateUserBody,
     ReviewDecisionBody,
-    SaveSkillBody,
     SolutionAnnotationBody,
     UpdateRoleBody,
-    WeightsUpdateBody,
 )
 from services import (
     ISSUE_CATEGORIES,
@@ -67,8 +64,6 @@ def _err(message: str, status_code: int = 400) -> JSONResponse:
 
 
 def _require_admin(request: Request) -> tuple[str | None, JSONResponse | None]:
-    if (os.getenv("ADMIN_AUTH_REQUIRED", "true") or "").lower() == "false":
-        return "admin(bypass)", None
     auth_header = request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
     ok, email = verify_librechat_jwt(token)
@@ -80,8 +75,8 @@ def _require_admin(request: Request) -> tuple[str | None, JSONResponse | None]:
 async def _parse_body(request: Request, model_cls: type[BaseModel]) -> tuple[Any | None, JSONResponse | None]:
     try:
         return model_cls.model_validate(await request.json()), None
-    except (ValueError, ValidationError) as exc:
-        return None, _err(f"请求参数校验失败：{str(exc)[:240]}", 422)
+    except (ValueError, ValidationError):
+        return None, _err("请求参数无效，请检查目标、字段、内容和长度", 422)
 
 
 async def health_check(_: Request) -> PlainTextResponse:
@@ -97,7 +92,6 @@ async def get_overview(request: Request) -> JSONResponse:
     if err:
         return err
     engine = get_engine()
-    ensure_admin_schema(engine)
     metrics = get_overview_metrics(engine, os.getenv("MONGO_URI", ""))
     metrics["categories"] = list_solution_categories(engine)
     metrics["issue_categories"] = list(ISSUE_CATEGORIES)
@@ -128,7 +122,11 @@ async def patch_solution(request: Request) -> JSONResponse:
     if parse_err or body is None:
         return parse_err or _err("参数无效", 422)
     log_id = int(request.path_params["log_id"])
-    ok = update_solution_annotation(get_engine(), operator, log_id, body.solution_category, body.issue_category, body.review_note)
+    if not body.model_fields_set:
+        return _err("请选择需要更新的标注字段", 422)
+    fields = body.model_dump(exclude_unset=True)
+    ok = update_solution_annotation(get_engine(), operator, log_id, fields.get("solution_category"),
+                                    fields.get("issue_category"), fields.get("review_note"))
     return _ok({"id": log_id}, "分类与人工标注已保存") if ok else _err("未找到对应方案记录", 404)
 
 
@@ -181,7 +179,8 @@ async def get_pending_feedback(request: Request) -> JSONResponse:
     if err:
         return err
     engine = get_engine()
-    return _ok({"pending": query_audit_logs(engine, review_status="pending", limit=100), "recent_solutions": query_solutions(engine, limit=50)})
+    pending = query_audit_logs(engine, review_status="pending", limit=100, solutions_only=True)
+    return _ok({"pending": pending, "recent_solutions": query_solutions(engine, limit=50)})
 
 
 async def post_feedback_review(request: Request) -> JSONResponse:
@@ -202,38 +201,32 @@ async def post_feedback_upload(request: Request) -> JSONResponse:
         return err or _err("未授权", 401)
     form = await request.form()
     upload, action = form.get("file"), str(form.get("action") or "parse").strip()
-    category = str(form.get("category") or "表面缺陷检测").strip()
     ref_raw = str(form.get("ref_id") or "0").strip()
-    ref_id = int(ref_raw) if ref_raw.isdigit() else 0
+    ref_id = int(ref_raw) if ref_raw.isdecimal() and len(ref_raw) <= 18 else -1
     if upload is None or not hasattr(upload, "read"):
         return _err("请上传复核定稿文件（支持 .docx / .html / .md / .txt）", 400)
     filename = str(getattr(upload, "filename", "") or "reviewed.txt")
     try:
         parsed_text = extract_uploaded_text(filename, await upload.read())
+    except UnsafeMaterial:
+        return _err("无法安全分离技术正文，请人工整理后重新上传", 422)
     except Exception as exc:  # noqa: BLE001
         return _err(f"文件解析失败：{type(exc).__name__}", 400)
 
     if action == "parse":
-        return _ok({"filename": filename, "chars": len(parsed_text), "preview": parsed_text[:3000]})
+        return _ok({"filename": filename, "chars": len(parsed_text), "preview": clean(parsed_text)})
     engine = get_engine()
     if action == "ingest":
-        wrapped = f"【甲方人工复核定稿方案】分类：{category}\n来源文件：{filename}\n\n{parsed_text}"
-        ok, msg = push_text_to_lightrag(wrapped, f"reviewed-{filename}")
-        if not ok:
-            return _err(msg, 502)
-        write_admin_op_log(engine, operator, "upload_reviewed_solution", filename, {"ref_id": ref_id, "category": category})
-        return _ok({"filename": filename}, msg)
+        return _err("请先编辑知识正文并预览审核", 409)
     if action == "diff_advice":
-        orig_text, note = "无原方案记录", ""
-        if ref_id > 0:
-            matched = next((r for r in query_audit_logs(engine, limit=200) if r["id"] == ref_id), None)
-            if matched:
-                orig_text = matched["solution_preview"] or matched["result_summary"] or "无原方案记录"
-                note = f"{matched['issue_category']} {matched['review_note']}".strip()
+        matched = review_source(engine, ref_id) if ref_id > 0 else None
+        if not matched:
+            return _err("请指定有效的原方案编号", 404)
         try:
-            advice = generate_diff_attribution_advice(orig_text, parsed_text, note)
-            write_admin_op_log(engine, operator, "generate_diff_advice", filename, {"ref_id": ref_id})
-            return _ok({"advice": advice}, "差异归因建议已生成")
+            advice = generate_diff_attribution_advice(clean(matched.content), clean(parsed_text),
+                                                       clean(f"{matched.issue} {matched.note}"))
+            write_admin_op_log(engine, operator, "generate_diff_advice", "solution", {"ref_id": ref_id})
+            return _ok({"advice": advice}, "已完成对照请求，请查看分析状态")
         except Exception as exc:  # noqa: BLE001
             return _err(f"差异归因分析失败：{type(exc).__name__}", 502)
     return _err("不支持的操作类型", 400)
@@ -242,17 +235,6 @@ async def post_feedback_upload(request: Request) -> JSONResponse:
 async def get_weights(request: Request) -> JSONResponse:
     _, err = _require_admin(request)
     return err if err else _ok({"items": list_weights(get_engine())})
-
-
-async def put_weights(request: Request) -> JSONResponse:
-    operator, err = _require_admin(request)
-    if err or not operator:
-        return err or _err("未授权", 401)
-    body, parse_err = await _parse_body(request, WeightsUpdateBody)
-    if parse_err or body is None:
-        return parse_err or _err("参数无效", 422)
-    save_weights(get_engine(), operator, body.weights)
-    return _ok({"items": list_weights(get_engine())}, "选型权重已更新并记入操作日志")
 
 
 async def get_terminology_api(request: Request) -> JSONResponse:
@@ -285,23 +267,31 @@ async def get_skill_content(request: Request) -> JSONResponse:
     return _ok({"path": rel_path, "content": result}) if ok else _err(result, 404)
 
 
-async def put_skill_content(request: Request) -> JSONResponse:
+async def require_review(request: Request) -> JSONResponse:
+    _, err = _require_admin(request)
+    return err or _err("禁止直接发布，请重新预览并审核确认", 409)
+
+
+async def managed_review(request: Request) -> JSONResponse:
     operator, err = _require_admin(request)
     if err or not operator:
         return err or _err("未授权", 401)
-    body, parse_err = await _parse_body(request, SaveSkillBody)
-    if parse_err or body is None:
-        return parse_err or _err("参数无效", 422)
-    ok, msg = save_skill(get_engine(), operator, body.path, body.content)
-    return _ok({"path": body.path}, msg) if ok else _err(msg, 400)
-
-
-async def post_publish_all_skills(request: Request) -> JSONResponse:
-    operator, err = _require_admin(request)
-    if err or not operator:
-        return err or _err("未授权", 401)
-    ok, data, msg = publish_all_skills_to_all_users(get_engine(), operator, os.getenv("MONGO_URI", ""))
-    return _ok(data, msg) if ok else _err(msg, 500)
+    try:
+        if request.method == "GET":
+            settings = scope()
+            return _ok(dict(documents=list(settings.documents), pairs=list(settings.pairs),
+                            skills=list(settings.skills)))
+        body, invalid = await _parse_body(request, Decision)
+        if invalid or not body:
+            return _err("请检查目标、长度和正文，人工移除报价、敏感标识及文件路径后重新预览", 422)
+        result = decide(get_engine(), body, operator, request.headers.get("authorization", ""))
+        messages = {"preview": "请核对完整变更", "approve": "已更新，请从实际业务入口复查",
+                    "reject": "已驳回，当前内容未改变", "cancel": "已取消"}
+        return _ok(result, messages[body.action])
+    except Conflict:
+        return _err("内容未变、目标未配置或版本已变化，请刷新后重新预览", 409)
+    except Exception:
+        return _err("操作未能确认，请检查授权、日志及目标当前版本后再试", 503)
 
 
 async def get_audit_logs_api(request: Request) -> JSONResponse:
@@ -326,7 +316,7 @@ async def post_audit_advice(request: Request) -> JSONResponse:
     try:
         advice = generate_audit_optimization_advice(get_engine())
         write_admin_op_log(get_engine(), operator, "generate_audit_advice", "audit_logs")
-        return _ok({"advice": advice}, "AI 归因优化建议已生成")
+        return _ok({"advice": advice}, "已核对人工标注，请查看统计及分析状态")
     except Exception as exc:  # noqa: BLE001
         return _err(f"AI 分析失败：{type(exc).__name__}", 502)
 
@@ -352,43 +342,22 @@ async def post_kb_parse_api(request: Request) -> JSONResponse:
     filename = str(getattr(upload, "filename", "") or "doc.txt")
     try:
         parsed = extract_document_text(filename, await upload.read())
+    except UnsafeMaterial:
+        return _err("无法安全分离技术正文，请人工整理后重新上传", 422)
     except Exception as exc:  # noqa: BLE001
         return _err(f"文档解析失败：{type(exc).__name__}", 400)
-    return _ok({"filename": filename, "chars": len(parsed), "preview": parsed[:4000]})
-
-
-async def post_kb_upload_api(request: Request) -> JSONResponse:
-    operator, err = _require_admin(request)
-    if err or not operator:
-        return err or _err("未授权", 401)
-    form = await request.form()
-    doc_type = str(form.get("doc_type") or "厂商手册/规格书").strip()
-    category = str(form.get("category") or "未分类").strip()
-    uploads = [item for item in form.getlist("files") if hasattr(item, "read")]
-    if not uploads:
-        single = form.get("file")
-        if single is not None and hasattr(single, "read"):
-            uploads = [single]
-    if not uploads:
-        return _err("请至少上传 1 份文档（支持 .pdf / .docx / .pptx / .html / .md / .txt）", 400)
-    engine = get_engine()
-    results = []
-    for item in uploads:
-        fname = str(getattr(item, "filename", "") or "doc.txt")
-        results.append(ingest_kb_document(engine, operator, fname, await item.read(), doc_type, category))
-    ok_count = sum(1 for r in results if r["ok"])
-    msg = f"批量入库完成：成功 {ok_count}/{len(results)} 份"
-    return _ok({"results": results, "succeeded": ok_count, "total": len(results)}, msg)
+    return _ok({"filename": filename, "chars": len(parsed), "preview": clean(parsed)})
 
 
 routes = [
+    Route("/api/admin/review", managed_review, methods=["GET", "POST"]),
     Route("/_stcore/health", health_check, methods=["GET"]),
     Route("/health", health_check, methods=["GET"]),
     Route("/", root_status, methods=["GET"]),
     Route("/api/admin/overview", get_overview, methods=["GET"]),
     Route("/api/admin/kb/status", get_kb_status_api, methods=["GET"]),
     Route("/api/admin/kb/parse", post_kb_parse_api, methods=["POST"]),
-    Route("/api/admin/kb/upload", post_kb_upload_api, methods=["POST"]),
+    Route("/api/admin/kb/upload", require_review, methods=["POST"]),
     Route("/api/admin/solutions", get_solutions, methods=["GET"]),
     Route("/api/admin/solutions/{log_id:int}", patch_solution, methods=["PATCH"]),
     Route("/api/admin/users", get_users, methods=["GET"]),
@@ -398,13 +367,13 @@ routes = [
     Route("/api/admin/feedback/upload", post_feedback_upload, methods=["POST"]),
     Route("/api/admin/feedback/{log_id:int}/review", post_feedback_review, methods=["POST"]),
     Route("/api/admin/config/weights", get_weights, methods=["GET"]),
-    Route("/api/admin/config/weights", put_weights, methods=["PUT"]),
+    Route("/api/admin/config/weights", require_review, methods=["PUT"]),
     Route("/api/admin/config/terminology", get_terminology_api, methods=["GET"]),
     Route("/api/admin/config/terminology", post_terminology_api, methods=["POST"]),
     Route("/api/admin/config/skills", get_skills_list, methods=["GET"]),
     Route("/api/admin/config/skills/content", get_skill_content, methods=["GET"]),
-    Route("/api/admin/config/skills/content", put_skill_content, methods=["PUT"]),
-    Route("/api/admin/config/skills/publish-all", post_publish_all_skills, methods=["POST"]),
+    Route("/api/admin/config/skills/content", require_review, methods=["PUT"]),
+    Route("/api/admin/config/skills/publish-all", require_review, methods=["POST"]),
     Route("/api/admin/audit-logs", get_audit_logs_api, methods=["GET"]),
     Route("/api/admin/audit-logs/advice", post_audit_advice, methods=["POST"]),
     Route("/api/admin/operation-logs", get_op_logs_api, methods=["GET"]),

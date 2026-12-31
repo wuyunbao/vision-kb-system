@@ -66,14 +66,6 @@ def _footer(slide, payload: "SolutionPayload", page_no: int) -> None:
     )
 
 
-def _section_label(slide, left: float, top: float, width: float, text: str) -> None:
-    ui.add_rect(slide, left, top + 0.06, 0.07, 0.28, fill=ui.BLUE)
-    ui.add_textbox(
-        slide, left + 0.16, top, width, 0.4, text,
-        size=15, color=ui.NAVY, bold=True, anchor=MSO_ANCHOR.MIDDLE,
-    )
-
-
 def _cover(prs, payload: "SolutionPayload", generated_at: str) -> None:
     slide = _new_slide(prs)
     ui.add_rect(slide, 0, 0, SLIDE_W, SLIDE_H, fill=ui.NAVY)
@@ -103,36 +95,34 @@ def _cover(prs, payload: "SolutionPayload", generated_at: str) -> None:
     )
 
 
-def _overview_slide(prs, payload: "SolutionPayload", page: list[int]) -> None:
-    slide = _new_slide(prs)
-    _header(slide, "方案概述与检测需求")
-    _footer(slide, payload, _next_page(page))
-    top = BODY_TOP
-    if payload.summary:
-        ui.add_rect(slide, MARGIN, top, CONTENT_W, 1.52, fill=ui.BLUE_L, line=ui.BLUE_BORDER, rounded=True)
-        ui.add_textbox(
-            slide, MARGIN + 0.22, top + 0.12, CONTENT_W - 0.44, 0.35, "方案摘要",
-            size=12.5, color=ui.BLUE, bold=True,
-        )
-        ui.add_textbox(
-            slide, MARGIN + 0.22, top + 0.52, CONTENT_W - 0.44, 0.92, payload.summary,
-            size=13.5, color=ui.DARK, line_spacing=1.25,
-        )
-        top += 1.72
-    _section_label(slide, MARGIN, top, 6.0, "检测需求")
-    top += 0.5
-    requirements = [str(item) for item in payload.requirements if str(item).strip()]
-    if not requirements:
-        ui.add_textbox(
-            slide, MARGIN, top, CONTENT_W, 0.5,
-            "未填写检测需求条目（请在方案中输入工件、缺陷类型、公差与节拍要求）",
-            size=12.5, color=ui.MUTED,
-        )
-        return
-    display = [ui.clip_text(item, 110) for item in requirements[:11]]
-    if len(requirements) > 11:
-        display.append(f"…… 共 {len(requirements)} 条需求，其余条目详见方案明细")
-    ui.add_bullets(slide, MARGIN + 0.1, top, CONTENT_W - 0.2, BODY_BOTTOM - top, display, size=13.5, spacing=7)
+def _pages(lines: list[str]) -> list[list[str]]:
+    # 保留整段文本供 PowerPoint 自动换行；超长段落才拆分到后续页。
+    pages: list[list[str]] = [[]]
+    used = 0
+    for line in lines:
+        for paragraph in line.splitlines():
+            while paragraph:
+                piece, paragraph = paragraph[:480], paragraph[480:]
+                # 每段间距约半行，按半行计数，避免将验证要点单独挤到下页。
+                rows = 2 * ((len(piece) + 47) // 48) + 1
+                if used + rows > 28:
+                    pages.append([])
+                    used = 0
+                pages[-1].append(piece)
+                used += rows
+    return pages
+
+
+def _text_slides(prs: Any, payload: "SolutionPayload", page: list[int],
+                 title: str, lines: list[str]) -> None:
+    chunks = _pages(lines)
+    for i, chunk in enumerate(chunks, 1):
+        slide = _new_slide(prs)
+        _header(slide, title, f"{i}/{len(chunks)}" if len(chunks) > 1 else "")
+        _footer(slide, payload, _next_page(page))
+        ui.add_rect(slide, MARGIN, BODY_TOP, CONTENT_W, 5.45, fill=ui.BLUE_L, line=ui.BLUE_BORDER, rounded=True)
+        ui.add_textbox(slide, MARGIN + 0.25, BODY_TOP + 0.22, CONTENT_W - 0.5, 5,
+                       chunk, size=14, spacing=7, line_spacing=1.15)
 
 
 def _formula_slides(prs, payload: "SolutionPayload", page: list[int]) -> None:
@@ -143,7 +133,7 @@ def _formula_slides(prs, payload: "SolutionPayload", page: list[int]) -> None:
     for index, chunk in enumerate(chunks, start=1):
         slide = _new_slide(prs)
         subtitle = f"第 {index}/{len(chunks)} 页" if len(chunks) > 1 else "确定性公式 · 可追溯"
-        _header(slide, "光学 / 几何计算结果", subtitle)
+        _header(slide, "02 视觉系统整体布局 · 光学 / 几何计算结果", subtitle)
         _footer(slide, payload, _next_page(page))
         rows = []
         for item in chunk:
@@ -230,7 +220,7 @@ def _optical_slides(prs, payload: "SolutionPayload", page: list[int], warnings: 
     layout = payload.layout
     params = {"fov_mm": layout.fov_mm, "working_distance_mm": layout.working_distance_mm}
     _diagram_slide(
-        prs, payload, page, title="光路示意图（2.5D）",
+        prs, payload, page, title="02 视觉系统整体布局 · 光路示意图（2.5D）",
         subtitle=layout.lighting_method or "相机 · 视场锥 · 工件 · 工作距离 W",
         diagram_type="simple_lightpath", params=params, warnings=warnings,
         side_rows=_layout_rows(payload),
@@ -248,6 +238,9 @@ def _optical_slides(prs, payload: "SolutionPayload", page: list[int], warnings: 
 
 
 def _needs_shaft(payload: "SolutionPayload") -> bool:
+    if payload.scene_spec and payload.scene_spec.physical_station_count:
+        return any(st.mount == "rotary_axis" and st.workpiece == "cylinder_shaft"
+                   for st in payload.scene_spec.stations)
     if payload.layout.diagram == "shaft_rotary_linescan":
         return True
     return any(
@@ -258,7 +251,7 @@ def _needs_shaft(payload: "SolutionPayload") -> bool:
 
 def _workflow_slide(prs, payload: "SolutionPayload", page: list[int], warnings: list[str]) -> None:
     slide = _new_slide(prs)
-    _header(slide, "标准工作流程图", "触发 → 采图 → 检测 → 判定 → 分选")
+    _header(slide, "04 视觉系统工作流程", "触发 · 处理 · 输出")
     _footer(slide, payload, _next_page(page))
     steps = [str(item) for item in payload.workflow_steps if str(item).strip()] or None
     box = (MARGIN, BODY_TOP, CONTENT_W, 4.55)
@@ -268,7 +261,10 @@ def _workflow_slide(prs, payload: "SolutionPayload", page: list[int], warnings: 
         ui.add_picture_fit(slide, png, *box)
     except (DiagramRasterizeError, ValueError) as exc:
         warnings.append(f"标准工作流程图：{exc}")
-        ui.add_placeholder(slide, *box, "工作流程图暂不可用", ui.clip_text(str(exc), 90))
+        if steps and len(_pages(steps)) > 1:
+            ui.add_placeholder(slide, *box, "工作流程图暂不可用", "完整流程说明见后页")
+        else:
+            ui.add_textbox(slide, *box, steps or ["工作流程图暂不可用"], size=13)
     note_top = BODY_TOP + 4.75
     ui.add_rect(slide, MARGIN, note_top, CONTENT_W, 0.85, fill=ui.BLUE_L, line=ui.BLUE_BORDER, rounded=True)
     ui.add_textbox(
@@ -286,21 +282,21 @@ def _hardware_slides(prs, payload: "SolutionPayload", page: list[int]) -> None:
     for index, chunk in enumerate(chunks, start=1):
         slide = _new_slide(prs)
         subtitle = f"第 {index}/{len(chunks)} 页" if len(chunks) > 1 else ""
-        _header(slide, "硬件选型明细", subtitle)
+        _header(slide, "03 硬件选型配置", subtitle)
         _footer(slide, payload, _next_page(page))
         rows = [
             [
                 ui.clip_text(item.category or "硬件", 8),
                 ui.clip_text(item.brand or "未提供", 14),
-                ui.clip_text(item.model, 22),
-                ui.clip_text(item.price_tier or "-", 4),
+                item.model,
+                item.price_tier or "-",
                 ui.clip_text(item.reason or "-", 70),
             ]
             for item in chunk
         ]
         ui.add_table(
             slide, ["类别", "品牌", "型号", "价格档位", "选型依据"], rows,
-            MARGIN, BODY_TOP, CONTENT_W, (1.25, 1.9, 2.3, 0.95, 5.75), row_h=0.47, size=10.5,
+            MARGIN, BODY_TOP, CONTENT_W, (1.25, 1.9, 2.3, 1.15, 5.55), row_h=0.47, size=10.5,
         )
 
 
@@ -313,7 +309,7 @@ def _bom_slides(prs, payload: "SolutionPayload", page: list[int]) -> None:
     for index, chunk in enumerate(chunks, start=1):
         slide = _new_slide(prs)
         subtitle = f"第 {index}/{len(chunks)} 页" if len(chunks) > 1 else "价格仅标注档位"
-        _header(slide, "配置清单与价格档位（BOM）", subtitle)
+        _header(slide, "06 系统配置清单（BOM）", subtitle)
         _footer(slide, payload, _next_page(page))
         rows = []
         for item in chunk:
@@ -322,30 +318,16 @@ def _bom_slides(prs, payload: "SolutionPayload", page: list[int]) -> None:
                 str(serial),
                 ui.clip_text(item.category or "未分类", 8),
                 ui.clip_text(item.brand or "未提供", 14),
-                ui.clip_text(item.model, 24),
+                item.model,
                 str(item.quantity),
                 ui.clip_text(item.key_params or "-", 36),
-                ui.clip_text(item.price_tier or "-", 4),
+                item.price_tier or "-",
                 ui.clip_text(item.note or "-", 20),
             ])
         ui.add_table(
             slide, ["序号", "类别", "品牌", "型号", "数量", "关键参数", "价格档位", "备注"], rows,
-            MARGIN, BODY_TOP, CONTENT_W, (0.5, 1.2, 1.7, 2.1, 0.55, 3.2, 0.9, 1.95), row_h=0.47, size=10,
+            MARGIN, BODY_TOP, CONTENT_W, (0.5, 1.2, 1.7, 2.1, 0.55, 3.0, 1.1, 1.95), row_h=0.47, size=10,
         )
-
-
-def _notes_slide(prs, payload: "SolutionPayload", page: list[int]) -> None:
-    notes = [str(item) for item in payload.notes if str(item).strip()]
-    if not notes:
-        return
-    slide = _new_slide(prs)
-    _header(slide, "注意事项与风险提示")
-    _footer(slide, payload, _next_page(page))
-    display = [ui.clip_text(item, 120) for item in notes[:10]]
-    if len(notes) > 10:
-        display.append(f"…… 共 {len(notes)} 条提示，其余详见方案备注")
-    ui.add_rect(slide, MARGIN, BODY_TOP, CONTENT_W, 5.55, fill=ui.YELLOW_L, line=ui.BORDER, rounded=True)
-    ui.add_bullets(slide, MARGIN + 0.25, BODY_TOP + 0.2, CONTENT_W - 0.5, 5.15, display, size=13, spacing=7)
 
 
 def build_pptx(payload: "SolutionPayload", generated_at: str, target: Path) -> list[str]:
@@ -357,15 +339,16 @@ def build_pptx(payload: "SolutionPayload", generated_at: str, target: Path) -> l
     warnings: list[str] = []
 
     _cover(prs, payload, generated_at)
-    _overview_slide(prs, payload, page)
+    _text_slides(prs, payload, page, "01 需求描述",
+                 [payload.summary, *(payload.requirements or ["未填写需求条目"])])
     _formula_slides(prs, payload, page)
 
     _optical_slides(prs, payload, page, warnings)
     stations = _stations(payload)
     _diagram_slide(
         prs, payload, page,
-        title="多工位整体布局图（2.5D）",
-        subtitle=f"{len(stations)} 个工位",
+        title="整体布局图（2.5D）" if payload.scene_spec and payload.scene_spec.physical_station_count else "多工位整体布局图（2.5D）",
+        subtitle=f"{len(stations)} 组采集设备" if payload.scene_spec and payload.scene_spec.physical_station_count else f"{len(stations)} 个工位",
         diagram_type="multi_station_overview",
         params={"stations": stations},
         warnings=warnings,
@@ -379,21 +362,24 @@ def build_pptx(payload: "SolutionPayload", generated_at: str, target: Path) -> l
             params={},
             warnings=warnings,
         )
-    _workflow_slide(prs, payload, page, warnings)
-
-    if payload.selected_hardware or payload.bom:
+    if payload.selected_hardware:
         _hardware_slides(prs, payload, page)
+    else:
+        _text_slides(prs, payload, page, "03 硬件选型配置", ["暂无推荐硬件，详见配置清单。"])
+    specs = [f"{row.model} · {row.key_params}" for row in payload.bom if row.key_params]
+    if specs:
+        _text_slides(prs, payload, page, "03 硬件选型配置 · 关键参数", specs)
+    _workflow_slide(prs, payload, page, warnings)
+    if any(len(step) > 32 for step in payload.workflow_steps):
+        _text_slides(prs, payload, page, "04 视觉系统工作流程 · 步骤明细", payload.workflow_steps)
+    for section in payload.algorithm_sections:
+        _text_slides(prs, payload, page, "05 视觉算法推荐及基本逻辑", section)
+    if payload.bom:
         _bom_slides(prs, payload, page)
     else:
-        slide = _new_slide(prs)
-        _header(slide, "硬件选型与配置清单")
-        _footer(slide, payload, _next_page(page))
-        ui.add_textbox(
-            slide, MARGIN, BODY_TOP + 0.4, CONTENT_W, 0.6,
-            "暂未提供硬件选型与 BOM 清单（请先完成选型，或确认参数库是否收录该品类）",
-            size=13.5, color=ui.MUTED,
-        )
-    _notes_slide(prs, payload, page)
+        _text_slides(prs, payload, page, "06 系统配置清单", ["暂无 BOM 条目"])
+    if payload.notes:
+        _text_slides(prs, payload, page, "附注 · 配套依据、风险与验收要点", payload.notes)
 
     target.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(target))

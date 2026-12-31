@@ -22,7 +22,15 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+if __package__:
+    from .smoke_mcp import call_tool
+else:
+    try:
+        from smoke_mcp import call_tool
+    except ModuleNotFoundError:
+        from scripts.smoke_mcp import call_tool
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"
@@ -70,7 +78,8 @@ def http_request(
     request = urllib.request.Request(url, data=data, headers=req_headers, method=method)
 
     class _NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, hdrs, newurl):  # type: ignore[override]
+        def redirect_request(self, req: urllib.request.Request, fp: Any, code: int,
+                             msg: str, hdrs: Any, newurl: str) -> None:
             return None
 
     opener = (
@@ -85,61 +94,14 @@ def http_request(
         return exc.code, dict(exc.headers.items()), exc.read()
 
 
-def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any], auth: dict[str, str]) -> dict[str, Any]:
-    """最小 Streamable HTTP MCP 客户端：initialize -> notifications/initialized -> tools/call。"""
-    base_headers = {
-        **auth,
-        "Content-Type": "application/json",
-        "Accept": "application/json, text/event-stream",
-    }
-    init_body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {
-            "protocolVersion": "2025-03-26",
-            "capabilities": {},
-            "clientInfo": {"name": "vision-kb-smoke-test", "version": "1.0.0"},
-        },
-    }
-    status, headers, raw = http_request(mcp_url, method="POST", headers=base_headers, follow_redirects=False, body=init_body)
-    if status != 200:
-        raise RuntimeError(f"MCP initialize HTTP {status}: {raw[:200]!r}")
-    session_id = headers.get("mcp-session-id") or headers.get("Mcp-Session-Id")
-    if session_id:
-        base_headers["mcp-session-id"] = session_id
+def mcp_call(mcp_url: str, tool_name: str, arguments: dict[str, Any],
+             auth: dict[str, str] | None = None) -> dict[str, Any]:
+    def send(url: str, *, method: str, headers: dict[str, str], body: dict[str, Any],
+             timeout: float = 15) -> tuple[int, dict[str, str], bytes]:
+        return http_request(url, method=method, headers={**(auth or {}), **headers},
+                            body=body, timeout=timeout, follow_redirects=False)
 
-    http_request(
-        mcp_url,
-        method="POST",
-        headers=base_headers, follow_redirects=False,
-        body={"jsonrpc": "2.0", "method": "notifications/initialized"},
-    )
-    call_body = {
-        "jsonrpc": "2.0",
-        "id": 2,
-        "method": "tools/call",
-        "params": {"name": tool_name, "arguments": arguments},
-    }
-    status, _, raw = http_request(mcp_url, method="POST", headers=base_headers, follow_redirects=False, body=call_body, timeout=120.0)
-    if status != 200:
-        raise RuntimeError(f"MCP tools/call({tool_name}) HTTP {status}: {raw[:200]!r}")
-    text = raw.decode("utf-8", "replace")
-    parsed: dict[str, Any] | None = None
-    if text.lstrip().startswith("{"):
-        parsed = json.loads(text)
-    else:
-        for line in text.splitlines():
-            if line.startswith("data: "):
-                candidate = json.loads(line[6:])
-                if "result" in candidate or "error" in candidate:
-                    parsed = candidate
-    if not parsed or "result" not in parsed:
-        raise RuntimeError(f"MCP unexpected response for {tool_name}: {text[:300]}")
-    content = parsed["result"].get("content", [])
-    if not content:
-        return parsed["result"]
-    return json.loads(content[0]["text"])
+    return call_tool(mcp_url, tool_name, arguments, send if auth else http_request)
 
 
 def check_sandpack(host: str, bundler_port: str, static_port: str) -> list[CheckResult]:
@@ -168,6 +130,25 @@ def check_sandpack(host: str, bundler_port: str, static_port: str) -> list[Check
     return results
 
 
+# normalcamera.csv 第 85 行，保留原始组合型号，不推断配套或价格。
+_BRAND = "巴斯勒/Basler"
+_MODEL = "acA2440-20gm/gc"
+
+
+def _camera_graph() -> dict[str, Any]:
+    name = f"{_BRAND} {_MODEL}"
+    source = dict(source_id="smoke-basler-85", file_path="normalcamera.csv")
+    description = f"{name} 分辨率为 2448×2048，镜头接口为 C，数据接口为 GigE。"
+    ports = (("C 口", "镜头接口"), ("GigE", "数据接口"))
+    entities = [dict(entity_name=name, entity_type="工业相机", description=description, **source)]
+    edges = []
+    for port, kind in ports:
+        entities.append(dict(entity_name=port, entity_type=kind, description=f"{kind}为{port}", **source))
+        edges.append(dict(src_id=name, tgt_id=port, description=f"{name} 的{kind}为{port}",
+                          keywords=kind, weight=1.0, **source))
+    return dict(chunks=[dict(content=description, **source)], entities=entities, relationships=edges)
+
+
 def check_lightrag(host: str, port: str, api_key: str) -> list[CheckResult]:
     results: list[CheckResult] = []
     headers = {"X-API-Key": api_key} if api_key else {}
@@ -184,58 +165,7 @@ def check_lightrag(host: str, port: str, api_key: str) -> list[CheckResult]:
         )
     )
 
-    custom_kg = {
-        "chunks": [
-            {
-                "content": "巴斯勒/Basler acA2500-14gm 采用 C-Mount 镜头接口与 GigE 数据接口，适合金属电源外壳表面划痕检测，推荐配合低角度环形光源或条形暗场光源。",
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            }
-        ],
-        "entities": [
-            {
-                "entity_name": "巴斯勒/Basler acA2500-14gm",
-                "entity_type": "工业相机",
-                "description": "2592x1944 GigE 面阵工业相机，C-Mount 接口，高端价格档位，适用于电子与金属外壳表面缺陷检测。",
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            },
-            {
-                "entity_name": "C-Mount 工业镜头接口",
-                "entity_type": "机械光学接口",
-                "description": "标准 1 英寸 32 牙 C 口镜头接口，法兰距 17.526mm。",
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            },
-            {
-                "entity_name": "低角度环形暗场光源",
-                "entity_type": "照明方案",
-                "description": "适用于金属表面划痕、凹坑等微弱表面缺陷的高对比度成像。",
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            },
-        ],
-        "relationships": [
-            {
-                "src_id": "巴斯勒/Basler acA2500-14gm",
-                "tgt_id": "C-Mount 工业镜头接口",
-                "description": "巴斯勒/Basler acA2500-14gm 兼容标准 C-Mount 工业镜头接口。",
-                "keywords": "兼容,镜头接口,C-Mount",
-                "weight": 1.0,
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            },
-            {
-                "src_id": "巴斯勒/Basler acA2500-14gm",
-                "tgt_id": "低角度环形暗场光源",
-                "description": "金属电源外壳表面划痕检测场景下推荐组合使用。",
-                "keywords": "推荐组合,划痕检测,光源",
-                "weight": 1.0,
-                "source_id": "smoke-kg-chunk-01",
-                "file_path": "smoke_compat_rules.json",
-            },
-        ],
-    }
+    custom_kg = _camera_graph()
     code_kg, _, raw_kg = http_request(f"{base}/kg/custom", method="POST", headers=headers, body=custom_kg, timeout=60.0)
     code_st, _, raw_st = http_request(f"{base}/kg/stats", headers=headers)
     stats = json.loads(raw_st.decode("utf-8")) if code_st == 200 else {}
@@ -262,6 +192,10 @@ def check_mcp_and_postgres(host: str, port: str, email: str, token: str) -> list
     headers = {"X-Api-Key": env_val(env, "MCP_API_KEY", ""),
                "X-Vision-Identity-Key": env_val(env, "VISION_MCP_IDENTITY_KEY", ""),
                "X-User-Email": email}
+    if os.getenv("VISION_MCP_TOKEN"):
+        headers.update({"Authorization": "Bearer " + os.environ["VISION_MCP_TOKEN"],
+                        "X-Vision-User": os.environ["VISION_SMOKE_USER"],
+                        "X-Vision-Conversation": os.environ["VISION_SMOKE_CONVERSATION"]})
     requirement = {"fov_x_mm": 120, "wd_mm": 300, "min_defect_mm": 0.2,
                    "oversampling_factor": 3, "motion_speed_mm_s": 0, "material": "金属"}
 
@@ -295,15 +229,20 @@ def check_mcp_and_postgres(host: str, port: str, email: str, token: str) -> list
         )
     )
 
-    kg = call("search_knowledge_graph", {"question": "金属电源外壳表面划痕检测推荐什么光源和相机？", "mode": "hybrid"})
+    kg = call("search_knowledge_graph", {"question": f"{_BRAND} {_MODEL} 的镜头接口与数据接口是什么？", "mode": "hybrid"})
     results.append(
         CheckResult(
             "MCP search_knowledge_graph (LightRAG)",
-            kg.get("status") == "ok" and bool(kg.get("answer")),
+            kg.get("status") == "ok" and kg.get("retrieval_status", "ok") == "ok" and bool(kg.get("answer")),
             f"status={kg.get('status')}, answer_len={len(kg.get('answer', ''))}, msg={kg.get('message')}",
         )
     )
 
+    results.append(_check_export(call, base, token))
+    return results
+
+
+def _check_export(call: Callable[[str, dict[str, Any]], dict[str, Any]], base: str, token: str) -> CheckResult:
     solution = {
         "title": "SmokeTest_Vision_Solution",
         "customer": "自动化体检产线",
@@ -338,14 +277,10 @@ def check_mcp_and_postgres(host: str, port: str, email: str, token: str) -> list
         and no_cdn
         and all(v == 200 for v in dl_statuses.values())
     )
-    results.append(
-        CheckResult(
-            "MCP render_and_export_solution + 导出下载",
-            export_ok,
-            f"status={exported.get('status')}, inline_html={html_inline_ok}, no_cdn={no_cdn}, downloads={dl_statuses}",
-        )
+    return CheckResult(
+        "MCP render_and_export_solution + 导出下载", export_ok,
+        f"status={exported.get('status')}, inline_html={html_inline_ok}, no_cdn={no_cdn}, downloads={dl_statuses}",
     )
-    return results
 
 
 def check_admin_panel(host: str, port: str) -> CheckResult:

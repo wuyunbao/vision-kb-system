@@ -2,30 +2,38 @@ import { useLocalize } from '~/hooks';
 import { useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useAuthContext } from '~/hooks';
+import { exportPath } from './state';
 
 async function fetchExport(url: string, token?: string, signal?: AbortSignal) {
   if (!token) {
     throw new Error('请先登录');
   }
-  const path = new URL(url, window.location.origin).pathname;
-  if (!/^\/exports\/[\w-]+\.(html|docx|xlsx|pptx)$/.test(path)) {
+  const path = exportPath(url);
+  if (!path) {
     throw new Error('无效的导出文件名');
+  }
+  const response = await protectedRequest(path, token, signal);
+  if (!response.ok) {
+    throw new Error('导出文件不可用，请确认登录状态和访问权限');
+  }
+  return response;
+}
+
+export function protectedRequest(path: string, token: string, signal?: AbortSignal) {
+  if (!/^\/(?:exports\/[\w-]+\.(?:html|docx|xlsx|pptx)|api\/v1\/vision\/(?:solutions\/\d+|solution-files\/[\w-]+\.html)\/quote)$/.test(path)) {
+    throw new Error('无效的访问路径');
   }
   // 模型返回的链接只能提供文件名。凭证仅发送到本站配置的服务。
   const target = new URL(path, window.location.origin);
   if (['3080', '3090', '5173'].includes(window.location.port)) {
     target.port = '8000';
   }
-  const response = await fetch(target, {
+  return fetch(target, {
     headers: { Authorization: 'Bearer ' + token },
     redirect: 'error',
     cache: 'no-store',
     signal,
   });
-  if (!response.ok) {
-    throw new Error('导出文件不可用，请确认登录状态和访问权限');
-  }
-  return response;
 }
 
 export function ExportButton({ href, ...props }: ComponentProps<'button'> & { href: string }) {

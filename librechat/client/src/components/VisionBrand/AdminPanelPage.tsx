@@ -42,6 +42,14 @@ const NAV_TABS: Array<{ id: AdminTabId; label: string; Icon: typeof FolderKanban
 
 function AdminPanelPage() {
   const { user, token } = useAuthContext();
+  if (!token || !user) return null;
+  if (user.role !== SystemRoles.ADMIN) return <Navigate to="/c/new" replace />;
+  return <AdminWorkspace key={JSON.stringify([user.email, token])} />;
+}
+
+function AdminWorkspace() {
+  const { user, token } = useAuthContext();
+  const [denied, setDenied] = useState(false);
   const navigate = useNavigate();
   const isSmallScreen = useDrawerViewport();
 
@@ -77,12 +85,18 @@ function AdminPanelPage() {
   }, [token, notify]);
 
   useEffect(() => {
+    const deny = () => setDenied(true);
+    window.addEventListener('vision-admin-denied', deny);
+    window.addEventListener('focus', loadOverview);
     void loadOverview();
+    return () => {
+      window.removeEventListener('vision-admin-denied', deny);
+      window.removeEventListener('focus', loadOverview);
+    };
   }, [loadOverview]);
 
-  if (user && user.role !== SystemRoles.ADMIN) {
-    return <Navigate to="/c/new" replace />;
-  }
+  if (denied) return <Navigate to="/c/new" replace />;
+  if (!overview) return <div role="status">{toast?.text ?? '…'}</div>;
 
   const handleGlobalRefresh = () => {
     void loadOverview();

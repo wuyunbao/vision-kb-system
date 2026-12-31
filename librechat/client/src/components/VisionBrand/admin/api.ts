@@ -145,7 +145,10 @@ export async function adminFetch<T>(
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const resp = await fetch(`${getAdminApiBase()}${path}`, { ...init, headers });
+  const resp = await fetch(`${getAdminApiBase()}${path}`, { ...init, headers, redirect: 'error', cache: 'no-store' });
+  if (resp.status === 401 || resp.status === 403) {
+    window.dispatchEvent(new Event('vision-admin-denied'));
+  }
   let parsed: ApiEnvelope<T> | null = null;
   try {
     parsed = (await resp.json()) as ApiEnvelope<T>;

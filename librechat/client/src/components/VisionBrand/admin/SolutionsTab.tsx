@@ -1,3 +1,4 @@
+import QuoteDetails from '~/components/VisionSolutionPreview/QuoteDetails';
 import { useLocalize } from '~/hooks';
 import { ExportButton } from '../../VisionSolutionPreview/ProtectedExport';
 import { useCallback, useEffect, useState } from 'react';
@@ -305,6 +306,7 @@ export function SolutionsTab({
                   <p className="bg-surface-tertiary border-border-light rounded-lg border p-3 text-xs leading-relaxed">
                     {selected.summary || '暂无概要描述'}
                   </p>
+                  <QuoteDetails solutionId={selected.id} />
                 </div>
 
                 <div>

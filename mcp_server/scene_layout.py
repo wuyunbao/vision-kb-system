@@ -200,6 +200,7 @@ def render_25d_layout_svg(spec: SceneSpec) -> str:
     """实时生成多工位 2.5D 等轴测整体布局与光路/视野图 SVG。"""
     stations = spec.stations if spec.stations else [StationSpec()]
     n = len(stations)
+    unit = "组采集设备" if spec.physical_station_count is not None else "工位"
     col_w = 340 if n > 1 else 520
     width = max(620, col_w * n + 40)
     height = 380
@@ -209,7 +210,7 @@ def render_25d_layout_svg(spec: SceneSpec) -> str:
         '<defs><marker id="iso-arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">'
         '<path d="M0,0 L6,3 L0,6 z" fill="#0f766e"/></marker></defs>',
         f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>',
-        f'<text x="18" y="26" font-size="14" font-weight="700" fill="#102a43">{_esc(spec.title, 56)}（实时 2.5D 参数化生成 · 共 {n} 工位）</text>',
+        f'<text x="18" y="26" font-size="14" font-weight="700" fill="#102a43">{_esc(spec.title, 56)}（实时 2.5D 参数化生成 · 共 {n} {unit}）</text>',
     ]
 
     for idx, st in enumerate(stations):

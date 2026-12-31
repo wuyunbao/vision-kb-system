@@ -25,6 +25,20 @@ export interface VisionSolutionExport {
 /** 当前在右侧预览栏展示的方案书或 SVG/HTML 预览（null 表示收起右侧预览栏） */
 export const activeVisionSolutionAtom = atom<VisionSolutionExport | null>(null);
 
+/** 仅接受正式导出路径。绝对链接也只取路径，不能决定携带凭据的目标站点。 */
+export function exportPath(url: string): string {
+  try {
+    const parsed = url.startsWith('/') ? null : new URL(url);
+    if (parsed && !['http:', 'https:'].includes(parsed.protocol)) {
+      return '';
+    }
+    const path = parsed?.pathname ?? url;
+    return /^\/exports\/[\w-]+\.(html|docx|xlsx|pptx)$/.test(path) ? path : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * 若后端导出的链接使用 localhost / 127.0.0.1，但浏览器正通过局域网 HOST_IP 访问，
  * 自动将链接主机名对齐到当前页面主机名，确保内网终端均可直接预览与下载。
@@ -279,7 +293,7 @@ export function extractVisionSolutions(
       continue;
     }
     const htmlUrl = normalizeExportUrl(typeof data.html_url === 'string' ? data.html_url : '');
-    if (!htmlUrl || seenUrls.has(htmlUrl)) {
+    if (!exportPath(htmlUrl).endsWith('.html') || seenUrls.has(htmlUrl)) {
       continue;
     }
     seenUrls.add(htmlUrl);

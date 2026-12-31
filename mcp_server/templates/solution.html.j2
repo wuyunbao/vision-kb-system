@@ -27,6 +27,13 @@
   .note { color: #52606d; font-size: 12px; margin-top: 8px; }
   .empty { color: #9aa5b1; font-style: italic; }
   footer { margin-top: 28px; padding-top: 12px; border-top: 1px dashed #cbd5e1; color: #7b8794; font-size: 12px; }
+  .page { overflow-wrap: anywhere; }
+  .scroll { overflow-x: auto; }
+  .scroll table { min-width: 640px; }
+  .algorithm { border: 1px solid #d9e2ec; padding: 14px 18px; margin: 12px 0; border-radius: 6px; break-inside: avoid; }
+  .algorithm h3 { color: #17549b; font-size: 16px; margin: 0 0 8px; }
+  .algorithm p { margin: 5px 0; font-size: 14px; }
+  @media(max-width: 700px) { body { padding: 0; } .page { padding: 16px; } }
 </style>
 </head>
 <body>
@@ -35,14 +42,15 @@
   <div class="meta">客户：{{ customer if customer else "未填写" }} ｜ 生成时间：{{ generated_at }}</div>
   {% if summary %}<div class="summary">{{ summary }}</div>{% endif %}
 
-  <h2>一、检测需求</h2>
+  <h2>01 需求描述</h2>
   {% if requirements %}
   <ul>{% for item in requirements %}<li>{{ item }}</li>{% endfor %}</ul>
   {% else %}<p class="empty">未填写检测需求条目</p>{% endif %}
 
-  <h2>二、光学/几何计算</h2>
+  <h2>02 视觉系统整体布局</h2>
+  <h3>光学/几何计算</h3>
   {% if formula_results %}
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>公式编号</th><th>名称</th><th>结果</th><th>单位</th><th>说明</th></tr></thead>
     <tbody>
     {% for f in formula_results %}
@@ -55,24 +63,21 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}<p class="empty">暂无公式计算结果</p>{% endif %}
 
-  <h2>三、2.5D 方案布局、光路与硬件连接拓扑（实时参数化生成）</h2>
+  <h3>2.5D 方案布局、光路与硬件连接拓扑</h3>
   <div class="svg-wrap">
     {{ layout_25d_svg | safe }}
   </div>
   <div class="svg-wrap" style="margin-top: 12px;">
     {{ topology_svg | safe }}
   </div>
-  <div class="svg-wrap" style="margin-top: 12px;">
-    {{ workflow_svg | safe }}
-  </div>
   {% if layout.notes %}<p class="note">{{ layout.notes }}</p>{% endif %}
 
-  <h2>四、推荐硬件</h2>
+  <h2>03 硬件选型配置</h2>
   {% if selected_hardware %}
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>类别</th><th>品牌</th><th>型号</th><th>价格档位</th><th>选型理由</th><th>尺寸图路径</th></tr></thead>
     <tbody>
     {% for hw in selected_hardware %}
@@ -86,12 +91,29 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}<p class="empty">暂无推荐硬件</p>{% endif %}
 
-  <h2>五、硬件 BOM 表</h2>
+  {% if algorithm_recommendations %}
+  <details><summary>已选规格与关键参数</summary>
+    <ul>{% for row in bom %}<li>{{ row.model }} · {{ row.key_params }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  <h2>04 视觉系统工作流程</h2>
+  <div class="svg-wrap">{{ workflow_svg | safe }}</div>
+  <ol>{% for step in workflow_steps %}<li>{{ step }}</li>{% endfor %}</ol>
+
+  <h2>05 视觉算法推荐及基本逻辑</h2>
+  {% for section in algorithm_sections %}
+  <article class="algorithm">
+    <h3>{{ section[0] }}</h3>
+    {% for line in section[1:] %}<p>{{ line }}</p>{% endfor %}
+  </article>
+  {% endfor %}
+
+  <h2>06 系统配置清单</h2>
   {% if bom %}
-  <table>
+  <div class="scroll"><table>
     <thead>
       <tr><th>序号</th><th>类别</th><th>品牌</th><th>型号</th><th>数量</th><th>关键参数</th><th>价格档位</th><th>尺寸图路径</th><th>备注</th></tr>
     </thead>
@@ -110,11 +132,11 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}<p class="empty">暂无 BOM 条目</p>{% endif %}
 
   {% if notes %}
-  <h2>六、备注</h2>
+  <h3>附注 · 配套依据、风险与验收要点</h3>
   <ul>{% for note in notes %}<li>{{ note }}</li>{% endfor %}</ul>
   {% endif %}
 

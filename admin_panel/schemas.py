@@ -4,13 +4,27 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+
+from services import ISSUE_CATEGORIES
 
 
 class SolutionAnnotationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     solution_category: str = Field(default="未分类", max_length=80)
     issue_category: str = Field(default="", max_length=80)
     review_note: str = Field(default="", max_length=1000)
+
+
+    @field_validator("issue_category", "solution_category", "review_note")
+    @classmethod
+    def clean(cls, value: str, info: ValidationInfo) -> str:
+        if value and not value.strip():
+            raise ValueError
+        value = value.strip()
+        if info.field_name == "issue_category" and value not in ISSUE_CATEGORIES:
+            raise ValueError
+        return value
 
 
 class CreateUserBody(BaseModel):

@@ -2,7 +2,7 @@
 
 PUBLISHED_SQL = """
 WITH published AS (
- SELECT c.variant_id AS id, c.name_zh || '/' || c.name_en AS brand, c.model_raw AS model,
+ SELECT c.variant_id AS id, c.product_id, c.variant_id, c.name_zh || '/' || c.name_en AS brand, c.model_raw AS model,
         CASE c.family WHEN 'camera' THEN '工业相机' WHEN 'camera3d' THEN '3D相机'
              WHEN 'lens' THEN '工业镜头' WHEN 'controller' THEN '光源控制器'
              WHEN 'reader' THEN '读码器' WHEN 'light' THEN '光源' END AS category,

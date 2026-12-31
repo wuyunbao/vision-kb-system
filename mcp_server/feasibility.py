@@ -84,7 +84,7 @@ class RequirementInput(BaseModel):
     max_wd_mm: float | None = Field(default=None, gt=0, description="现场最大允许工作距离 (mm)")
     motion_speed_mm_s: float | None = Field(default=None, ge=0, description="拍摄时工件运动速度 (mm/s)，静止填 0")
     takt_s: float | None = Field(default=None, gt=0, description="单件生产节拍 (秒/件)")
-    shots_per_part: int = Field(default=1, ge=1, description="单件拍摄次数")
+    shots_per_part: int | None = Field(default=None, ge=1, description="单件拍摄次数")
     material: str = Field(default="", description="工件材质与表面状态（如漫反射金属、镜面金属、透明玻璃等）")
     single_camera_only: bool = Field(default=True, description="客户是否限定单台相机一次拍全该 FOV")
     require_telecentric: bool = Field(default=False, description="客户是否强制要求双远心镜头")
@@ -133,7 +133,19 @@ def detect_out_of_scope_text(raw_text: str) -> FeasibilityVerdict | None:
                 reasons=[reason],
                 alternatives=["工业 X-Ray / CT 射线探伤", "超声相控阵无损检测", "光谱/电化学专用分析仪器"],
             )
-    if re.search(r"(多少钱|报价多少|具体单价|给个底价|打几折|最低几折|交货期几天)", text):
+    # 否定只作用于相邻的商务对象，后续转折、独立请求仍单独核验。
+    negation = r"(?:不需要|不要|无需|不必|不用|请勿|不要求)"
+    action = r"(?:提供|给出|展示|列出|显示|询问|告诉我|给我|报出|说)"
+    item = (r"(?:任何|所有|全部|各项)?(?:相机|镜头|光源|设备|产品)?的?(?:具体|实际|正式)?"
+            r"(?:单价|报价单|报价|价格|折扣|金额|成交价|交货期|交期|底价)(?:信息)?")
+    # 并列宾语共享同一动作；新的请求动词或疑问谓语终止否定范围。
+    objects = rf"{item}(?:(?:以及|和|及|与|或|、){item})*"
+    inquiry = re.sub(r"\s+", "", text)
+    inquiry = re.sub(r"(?:报价|价格)档位", "", inquiry)
+    inquiry = re.sub(rf"{objects}(?:都|均)?{negation}{action}?|{negation}{action}?{objects}(?!是?多少|多久)", "", inquiry)
+    if re.search(r"多少钱|(?:价格|报价|金额)(?:是|为)?(?:多少|几元)|型号(?:和|及|与|、)报价|单价|折扣|成交价|报价单|底价|"
+                 r"(?:实际|具体|正式)(?:报价|价格|交期)|交期多久|打几折|最低几折|交货期几天|"
+                 rf"{action}(?:相机|镜头|光源|设备|产品)?的?(?:价格|报价|交期)(?!范围|优先)", inquiry):
         return FeasibilityVerdict(
             verdict="out_of_scope",
             allow_selection=False,

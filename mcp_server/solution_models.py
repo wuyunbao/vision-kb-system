@@ -1,5 +1,9 @@
 """各类导出共用的结构化方案模型。"""
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import re
+from typing import Any, Self
+from unicodedata import normalize
+
+from pydantic import ModelWrapValidatorHandler, PrivateAttr, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from brand_catalog import ALLOWED_BRANDS, canonical_brand
 from scene_spec import SceneSpec, StationSpec, infer_scene_spec_from_payload
@@ -122,6 +126,12 @@ class OpticalLayout(BaseModel):
     stations: list[StationLayout] = Field(default_factory=list, max_length=6, description="多工位布局明细（最多 6 个）")
 
 
+def _camera_category(category: str) -> bool:
+    label = "".join(normalize("NFKC", category).casefold().split())
+    label = re.sub(r"\((?:面阵|线阵|线扫|2d|3d)\)$", "", label)
+    return label.endswith(("相机", "camera", "camera3d"))
+
+
 class SolutionPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -160,6 +170,31 @@ class SolutionPayload(BaseModel):
         default_factory=list,
         description="注意事项、风险提示或参数库未收录说明列表（字符串数组）",
     )
+
+    _combination: bool = PrivateAttr(default=False)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def keep_provenance(cls, data: Any, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        # 旧契约会忽略组合专用字段，必须在反序列化时保留其来源标志。
+        result = handler(data)
+        if isinstance(data, dict):
+            result._combination = "selection_ref" in data or any(
+                isinstance(row, dict) and ("slots" in row or "adoption" in row)
+                for row in data.get("bom", []))
+        return result
+
+    @property
+    def algorithm_sections(self) -> list[list[str]]:
+        return [["算法待确认", "缺少逐任务核验依据，请确认任务、部位、成像条件和判据后再确定算法。"]]
+
+    def legacy_conflict(self) -> str | None:
+        if self._combination or self.scene_spec and self.scene_spec.physical_station_count is not None:
+            return "组合选型请仅传服务端返回的 selection_ref，不能采用手填方案"
+        cameras = [row for row in self.bom if _camera_category(row.category)]
+        if cameras and sum(c.quantity for c in cameras) != self.layout.camera_count:
+            return "相机实物数量与布局不一致，请重新核对设备清单"
+        return None
 
     @model_validator(mode="after")
     def unify_scene(self) -> "SolutionPayload":

@@ -24,6 +24,7 @@ import {
 import { cn } from '~/utils';
 
 interface VisionSolutionCardsProps {
+  restored?: boolean;
   content?: Array<TMessageContentParts | undefined>;
   isSubmitting?: boolean;
   conversationId?: string | null;
@@ -179,7 +180,7 @@ function isRecentlySubmitting(conversationId?: string | null): boolean {
 }
 
 const VisionSolutionCards = memo(
-  ({ content, isSubmitting = false, conversationId }: VisionSolutionCardsProps) => {
+  ({ content, isSubmitting = false, conversationId, restored }: VisionSolutionCardsProps) => {
     const [activeSolution, setActiveSolution] = useAtom(activeVisionSolutionAtom);
     const solutions = useMemo(
       () => extractVisionSolutions(content, conversationId),
@@ -190,6 +191,9 @@ const VisionSolutionCards = memo(
     const wasSubmittingRef = useRef<boolean>(isSubmitting);
 
     useEffect(() => {
+      if (restored) {
+        return;
+      }
       const convoKey = conversationId || 'new';
       if (isSubmitting) {
         recentSubmitByConvo.set(convoKey, Date.now());
@@ -225,7 +229,7 @@ const VisionSolutionCards = memo(
       }
 
       wasSubmittingRef.current = isSubmitting;
-    }, [solutions, isSubmitting, conversationId, setActiveSolution]);
+    }, [solutions, isSubmitting, conversationId, setActiveSolution, restored]);
 
     if (solutions.length === 0) {
       return null;

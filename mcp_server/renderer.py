@@ -61,6 +61,7 @@ def render_html(payload: SolutionPayload, generated_at: str) -> str:
     return template.render(
         **data,
         generated_at=generated_at,
+        algorithm_sections=payload.algorithm_sections,
         layout_25d_svg=render_25d_layout_svg(spec),
         topology_svg=render_hardware_topology_svg(spec),
         workflow_svg=render_workflow_svg(spec.workflow_steps),
@@ -74,7 +75,8 @@ def _hardware_text(payload: SolutionPayload) -> str:
         f"{item.category or '硬件'}：{item.brand or '未提供'} {item.model}（价格档位：{item.price_tier or '未提供'}）"
         for item in payload.selected_hardware
     ]
-    return "；".join(lines)
+    lines.extend(f"{item.model} · {item.key_params}" for item in payload.bom if item.key_params)
+    return "\n".join(lines)
 
 
 def _docx_context(payload: SolutionPayload, generated_at: str) -> dict[str, str]:
@@ -99,6 +101,7 @@ def _docx_context(payload: SolutionPayload, generated_at: str) -> dict[str, str]
         "formula_text": formula_text,
         "hardware_text": _hardware_text(payload),
         "workflow_text": workflow_text,
+        "algorithm_text": "\n\n".join("\n".join(group) for group in payload.algorithm_sections),
         "notes_text": "\n".join(f"- {n}" for n in payload.notes) or "请按现场标定与 POC 实测结果复核。",
     }
 
@@ -123,15 +126,42 @@ def _append_bom_table(document: Document, payload: SolutionPayload) -> None:
             cells[col].text = value
 
 
+def _upgrade_output(document: Document, algorithms: str) -> None:
+    # 只在本次导出副本上迁移旧标准标题，不改写部署目录中的定制母版。
+    headings = {p.text: p for p in document.paragraphs if p.style.name == "Heading 1"}
+    previous = {
+        "02 系统架构与光学验证": "02 视觉系统整体布局",
+        "03 硬件选型配置与兼容校核": "03 硬件选型配置",
+        "04 视觉工作流程与算法逻辑": "04 视觉系统工作流程",
+    }
+    old = headings.get("05 风险评估、兜底方案与验收要点")
+    title = "05 视觉算法推荐及基本逻辑"
+    if old is not None and previous.keys() <= headings.keys():
+        for key, value in previous.items():
+            headings[key].text = value
+        old.insert_paragraph_before(title, style="Heading 1")
+        old.insert_paragraph_before(algorithms)
+        old.text = "附注 · 配套依据、风险与验收要点"
+        old.style = "Heading 2"
+    else:
+        if title not in headings:
+            document.add_heading(title, level=1)
+        document.add_paragraph(algorithms)
+
+
 def render_docx(payload: SolutionPayload, generated_at: str, target: Path) -> Path:
     """使用 docxtpl 母版渲染 Word 方案书并追加 BOM 表。"""
     template_path = TEMPLATE_DIR / "solution_template.docx"
     if not template_path.exists():
         create_word_template(template_path)
     doc = DocxTemplate(str(template_path))
-    doc.render(_docx_context(payload, generated_at))
+    context = _docx_context(payload, generated_at)
+    has_algorithm = "algorithm_text" in doc.get_undeclared_template_variables()
+    doc.render(context, autoescape=True)
     doc.save(str(target))
     document = Document(str(target))
+    if not has_algorithm:
+        _upgrade_output(document, context["algorithm_text"])
     _append_bom_table(document, payload)
     document.save(str(target))
     return target

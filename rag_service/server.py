@@ -9,21 +9,37 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 import os
+import sys
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 import uvicorn
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request, Response
 from lightrag import LightRAG, QueryParam
 from lightrag.llm.openai import openai_complete_if_cache, openai_embed
 from lightrag.utils import EmbeddingFunc
 from pydantic import BaseModel, ConfigDict, Field
 
-from brand_catalog import ALLOWED_BRANDS, canonical_brand
-QueryMode = Literal["local", "global", "hybrid", "naive", "mix"]
+if not __package__:
+    # 直接运行 server.py 时，解释器的搜索路径仅包含包目录。
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from rag_service.brands import BrandConfigError, load_brands
+from rag_service.catalog import QueryContext
+from rag_service.dispatcher import RetrievalDependencies
+from rag_service.image_access import ImageAccess
+from rag_service.image_read_api import create_image_router
+from rag_service.query_adapter import QueryMode as QueryMode, QueryRequest, create_query_router
+from rag_service.retrieval_api import RetrievalAccess, create_retrieval_router, reject_legacy_delegation
+from rag_service.request_context import delegated
+
+ALLOWED_BRANDS = tuple(item.canonical for item in load_brands().config.brands)
 _RAG: LightRAG | None = None
 
 
@@ -62,16 +78,6 @@ class CustomKGRequest(BaseModel):
     chunks: list[CustomChunk] = Field(default_factory=list)
     entities: list[CustomEntity] = Field(default_factory=list)
     relationships: list[CustomRelationship] = Field(default_factory=list)
-
-
-class QueryRequest(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    query: str = Field(min_length=1)
-    mode: QueryMode = "hybrid"
-    top_k: int = Field(default=8, ge=1, le=50)
-    brand_filter: list[str] = Field(default_factory=list)
-    min_score: float = Field(default=0.2, ge=0.0, le=1.0)
 
 
 def _verify_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
@@ -132,7 +138,7 @@ def _create_rag() -> LightRAG:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     global _RAG
     _RAG = _create_rag()
     await _RAG.initialize_storages()
@@ -143,7 +149,8 @@ async def lifespan(_app: FastAPI):
             await _RAG.finalize_storages()
 
 
-api = FastAPI(title="Vision KB Embedded LightRAG Service", lifespan=lifespan)
+_legacy = APIRouter()
+_old_query = APIRouter()
 
 
 def _require_rag() -> LightRAG:
@@ -152,7 +159,7 @@ def _require_rag() -> LightRAG:
     return _RAG
 
 
-@api.get("/health")
+@_legacy.get("/health")
 async def health() -> dict[str, Any]:
     return {
         "status": "healthy" if _RAG is not None else "starting",
@@ -165,14 +172,14 @@ async def health() -> dict[str, Any]:
     }
 
 
-@api.get("/documents/status_counts", dependencies=[Depends(_verify_api_key)])
+@_legacy.get("/documents/status_counts", dependencies=[Depends(_verify_api_key)])
 async def document_status_counts() -> dict[str, Any]:
     rag = _require_rag()
     counts = await rag.doc_status.get_all_status_counts()
     return {"status_counts": counts}
 
 
-@api.get("/kg/stats", dependencies=[Depends(_verify_api_key)])
+@_legacy.get("/kg/stats", dependencies=[Depends(_verify_api_key)])
 async def kg_stats() -> dict[str, Any]:
     rag = _require_rag()
     graph = await rag.chunk_entity_relation_graph._get_graph()
@@ -185,14 +192,14 @@ async def kg_stats() -> dict[str, Any]:
     }
 
 
-@api.post("/documents/text", dependencies=[Depends(_verify_api_key)])
+@_legacy.post("/documents/text", dependencies=[Depends(_verify_api_key)])
 async def insert_text(req: InsertTextRequest) -> dict[str, Any]:
     rag = _require_rag()
     track_id = await rag.ainsert(req.text, file_paths=[req.file_source])
     return {"status": "success", "track_id": track_id, "file_source": req.file_source}
 
 
-@api.post("/kg/custom", dependencies=[Depends(_verify_api_key)])
+@_legacy.post("/kg/custom", dependencies=[Depends(_verify_api_key)])
 async def insert_custom_kg(req: CustomKGRequest) -> dict[str, Any]:
     """零误差直接注入精准实体与兼容/互斥三元组（不经过 LLM 抽取）。"""
     rag = _require_rag()
@@ -206,17 +213,43 @@ async def insert_custom_kg(req: CustomKGRequest) -> dict[str, Any]:
 
 
 def _apply_brand_guardrail(req: QueryRequest) -> str:
-    invalid = [b for b in req.brand_filter if not canonical_brand(b)]
-    if invalid:
-        raise HTTPException(status_code=400, detail=f"包含非标准品牌: {', '.join(invalid)}")
+    try:
+        index = load_brands()
+    except BrandConfigError:
+        raise HTTPException(status_code=503, detail="品牌配置不可用") from None
+    try:
+        if (Path(__file__).resolve().parents[1] / "mcp_server" / "brand_catalog.py").is_file():
+            from mcp_server import brand_catalog as catalog
+        elif find_spec("brand_catalog") is not None:
+            import brand_catalog as catalog
+        elif os.getenv("TERMINOLOGY_PATH"):
+            raise ValueError
+        else:
+            catalog = None
+        if catalog is None:
+            names = [index.resolve(value).canonical for value in req.brand_filter]
+        else:
+            # 旧接口沿用团队默认文件和别名，不向发布检索的品牌索引追加术语。
+            configured = os.getenv("TERMINOLOGY_PATH")
+            if configured and Path(configured).resolve() != catalog._PATH.resolve():
+                raise ValueError
+            if set(catalog.ALLOWED_BRANDS) != index.canonical_names:
+                raise ValueError
+            names = [catalog.canonical_brand(value) for value in req.brand_filter]
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
+        raise HTTPException(status_code=503, detail="团队品牌配置不可用或不一致") from None
+    if None in names:
+        raise HTTPException(status_code=400, detail="品牌为空、未收录或存在歧义")
     if not req.brand_filter:
         return "仅基于已知知识图谱与参数事实回答，严禁编造参数或具体金额单价；涉及品牌时只允许以下标准品牌。" + "、".join(ALLOWED_BRANDS)
-    allowed = "、".join(canonical_brand(b) or "" for b in req.brand_filter)
+    allowed = "、".join(name for name in names if name)
     return f"严格限定在以下品牌范围内回答：{allowed}。若知识库无对应记录请明确说明“知识库未收录”，严禁编造。"
 
 
-@api.post("/query", dependencies=[Depends(_verify_api_key)])
-async def query_kg(req: QueryRequest) -> dict[str, Any]:
+@_old_query.post("/query", dependencies=[Depends(_verify_api_key)], response_model=dict[str, Any])
+async def query_kg(req: QueryRequest, request: Request) -> dict[str, Any] | Response:
+    if delegated(request):
+        return await reject_legacy_delegation(request.app.state.retrieval_audit)
     rag = _require_rag()
     guardrail_prompt = _apply_brand_guardrail(req)
     param = QueryParam(
@@ -232,6 +265,45 @@ async def query_kg(req: QueryRequest) -> dict[str, Any]:
         "response": answer if isinstance(answer, str) else str(answer),
         "references": [],
     }
+
+
+def _published_health() -> dict[str, str]:
+    return {"status": "healthy", "mode": "published"}
+
+
+def create_app(access: RetrievalAccess | None = None, *, unified_query: bool = False,
+               images: ImageAccess | None = None, published_only: bool = False) -> FastAPI:
+    """装配服务级提供器，用户身份仍由受信端口逐请求解析。"""
+    configured = access if access is not None else RetrievalAccess()
+    if configured.policy is not None and unified_query is not True:
+        raise ValueError("启用可信委托必须同时启用统一查询，禁止保留无身份的旧查询路径")
+
+    def resolve(ctx: QueryContext) -> RetrievalDependencies | None:
+        if configured.dependencies is None:
+            return None
+        # 在授权后读取发布文件，配置失败只影响本次检索，不阻断旧引擎生命周期。
+        brands = load_brands()
+        deps = configured.dependencies(ctx)
+        return replace(deps, brands=brands) if isinstance(deps, RetrievalDependencies) else None
+
+    if published_only:
+        if not unified_query or configured.policy is None or images is None or not configured.dependencies:
+            raise ValueError("发布视图入口缺少授权或检索依赖")
+        app = FastAPI(title="Vision KB Published Retrieval")
+        app.add_api_route("/health", _published_health, methods=["GET"])
+    else:
+        app = FastAPI(title="Vision KB Embedded LightRAG Service", lifespan=lifespan)
+        app.include_router(_legacy)
+    bound = replace(configured, dependencies=resolve)
+    app.state.retrieval_audit = bound.audit
+    app.include_router(create_query_router(bound) if unified_query is True else _old_query)
+    app.include_router(create_retrieval_router(bound))
+    if images is not None:
+        app.include_router(create_image_router(bound, images))
+    return app
+
+
+api = create_app()
 
 
 if __name__ == "__main__":

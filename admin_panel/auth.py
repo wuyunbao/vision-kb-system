@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 import streamlit as st
+from services import current_admin, verify_librechat_jwt
 from pymongo import MongoClient
 from sqlalchemy import Engine, text
 
@@ -96,36 +97,8 @@ def verify_admin_credentials(email: str, password: str) -> tuple[bool, str]:
     return True, "登录成功"
 
 
-def verify_librechat_jwt(token: str) -> tuple[bool, str]:
-    """调用 LibreChat /api/user 校验前端透传的 JWT 登录态，并核验角色为 ADMIN。"""
-    cleaned = (token or "").strip()
-    if not cleaned:
-        return False, ""
-    librechat_url = (os.getenv("LIBRECHAT_INTERNAL_URL") or "").strip().rstrip("/")
-    if not librechat_url:
-        return False, ""
-    try:
-        with httpx.Client(timeout=8) as client:
-            resp = client.get(
-                f"{librechat_url}/api/user",
-                headers={"Authorization": f"Bearer {cleaned}", "User-Agent": "VisionKB-AdminPanel/1.0"},
-            )
-        if resp.status_code != 200:
-            return False, ""
-        data = resp.json()
-        if str(data.get("role") or "").upper() != "ADMIN":
-            return False, ""
-        email = str(data.get("email") or data.get("username") or "").strip()
-        return bool(email), email
-    except (httpx.RequestError, ValueError):
-        return False, ""
-
-
 def require_admin_login() -> str | None:
     """统一鉴权门禁：优先复用 LibreChat JWT 免密单点登录，未携带有效 ADMIN Token 时拦截。"""
-    if (os.getenv("ADMIN_AUTH_REQUIRED", "true") or "").lower() == "false":
-        return "admin(bypass)"
-
     lc_token = st.query_params.get("lc_token")
     if isinstance(lc_token, str) and lc_token.strip():
         ok, email = verify_librechat_jwt(lc_token)
@@ -135,8 +108,12 @@ def require_admin_login() -> str | None:
             return email
 
     logged = st.session_state.get("admin_email")
-    if isinstance(logged, str) and logged:
-        return logged
+    if isinstance(logged, str) and logged and not st.session_state.get("sso_mode") and not lc_token:
+        uri = os.getenv("MONGO_URI")
+        if uri and current_admin(logged, uri):
+            return logged
+    st.session_state.pop("admin_email", None)
+    st.session_state.pop("sso_mode", None)
 
     st.subheader("管理员身份认证")
     st.caption("请从 LibreChat 左侧栏「管理后台」入口免密进入，或使用 ADMIN 账号登录。")

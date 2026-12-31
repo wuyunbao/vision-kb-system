@@ -1,0 +1,90 @@
+{
+  "schema_version": "1",
+  "revision": "csv-2026-12-08.1",
+  "brands": [
+    {
+      "brand_id": "jiali",
+      "canonical": "嘉励/jiali",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "dahua",
+      "canonical": "大华/dahua",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "daheng",
+      "canonical": "大恒/Daheng",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "opt",
+      "canonical": "奥普特/OPT",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "ordovision",
+      "canonical": "奥陶纪/ordovision",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "basler",
+      "canonical": "巴斯勒/Basler",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "mechmind",
+      "canonical": "梅卡曼德/MechMind",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "hikvision",
+      "canonical": "海康威视/hikvision",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "sszn",
+      "canonical": "深视/SSZN",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "canrill",
+      "canonical": "灿锐/canrill",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "vlight",
+      "canonical": "纬朗/VLight",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "raythink",
+      "canonical": "艾睿/Raythink",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "coolens",
+      "canonical": "视清/coolens",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    },
+    {
+      "brand_id": "chiopt",
+      "canonical": "长步道/CHIOPT",
+      "approved_aliases": [],
+      "source_ref": "产品csv/*.csv#brand"
+    }
+  ]
+}

@@ -65,4 +65,7 @@ mcp_server/templates/solution_template.docx
 /视觉小百科*.docx
 /视觉小百科*交接单.md
 /outputs/
+/downloads/
 *.private.json
+
+/小百科资料（提供给第三方）/

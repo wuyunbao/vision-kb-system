@@ -15,6 +15,7 @@ import {
   reasoningDisclosure,
   ToolDisclosureContext,
   ToolDisclosureKeyContext,
+  ToolContentRequestContext,
   SoleToolContext,
   assignNestedAttachments,
   useLiveSubagentToolCalls,
@@ -56,6 +57,7 @@ import EditContentParts from './EditContentParts';
 import { EmptyText, AgentUpdate } from './Parts';
 import ApprovalProvider from './ApprovalContext';
 import Sources from '~/components/Web/Sources';
+import { VisionImages, visionImagesEnabled } from '~/components/VisionImages/VisionImages';
 import { VisionSolutionCards } from '~/components/VisionSolutionPreview';
 import ToolCallGroup from './ToolCallGroup';
 import { blocksLiveFold } from './live';
@@ -350,17 +352,19 @@ const PartWithContext = memo(function PartWithContext({
       : undefined;
 
   const renderPart = (renderedPart: TMessageContentParts) => (
-    <Part
-      part={renderedPart}
-      attachments={partAttachments}
-      isSubmitting={isSubmitting}
-      key={`part-${messageId}-${getPartKeyIndex(part, idx)}`}
-      isCreatedByUser={isCreatedByUser}
-      isLast={holdsCursor}
-      showCursor={holdsCursor}
-      hideAttachments={hideAttachments}
-      onToolExpand={onToolExpand}
-    />
+    <>
+      <Part
+        part={renderedPart}
+        attachments={partAttachments}
+        isSubmitting={isSubmitting}
+        key={`part-${messageId}-${getPartKeyIndex(part, idx)}`}
+        isCreatedByUser={isCreatedByUser}
+        isLast={holdsCursor}
+        showCursor={holdsCursor}
+        hideAttachments={hideAttachments}
+        onToolExpand={onToolExpand}
+      />
+    </>
   );
 
   return (
@@ -1358,6 +1362,25 @@ const ContentPartsBody = memo(function ContentPartsBody({
   return <ApprovalProvider>{sequentialContent}</ApprovalProvider>;
 });
 
+/** 历史列表只提供工具摘要。仅为导出卡片按原消息和片段身份取回完整结果。 */
+function StoredResult({
+  images,
+  part,
+  conversationId,
+}: {
+  images: boolean;
+  part: TMessageContentParts;
+  conversationId?: string | null;
+}) {
+  const request = useContext(ToolContentRequestContext);
+  useEffect(() => {
+    request?.();
+  }, [request]);
+  return request ? null : images ? <VisionImages part={part} /> : (
+    <VisionSolutionCards content={[part]} conversationId={conversationId} restored />
+  );
+}
+
 const ContentParts = memo(function ContentParts(props: ContentPartsProps) {
   const { enabled: appsEnabled } = useMCPAppsPolicy();
   const {
@@ -1643,6 +1666,33 @@ const ContentParts = memo(function ContentParts(props: ContentPartsProps) {
                   </SoleToolContext.Provider>
                 </MCPAppSuppressionContext.Provider>
               )}
+              {!props.edit && !isCreatedByUser && props.content?.map((part, partIndex) => {
+                if (part?.type !== ContentTypes.TOOL_CALL) {
+                  return null;
+                }
+                const call = part.tool_call as Agents.ToolCall;
+                const images = visionImagesEnabled && call?.name === 'search_vision_images_mcp_vision-kb';
+                const preview = isPreviewedToolCallPart(part);
+                if (!images && !(preview && call?.outputTruncated && call.name?.includes('render_and_export_solution'))) {
+                  return null;
+                }
+                return (
+                  <MessageContext.Provider
+                    key={call.id ?? partIndex}
+                    value={{ ...messageContext, partIndex }}
+                  >
+                    {preview ? (
+                      <PreviewedToolCallPart part={part}>
+                        {(full) => (
+                          <StoredResult images={images} part={full} conversationId={conversationId} />
+                        )}
+                      </PreviewedToolCallPart>
+                    ) : (
+                      <VisionImages part={part} />
+                    )}
+                  </MessageContext.Provider>
+                );
+              })}
               {!props.edit && (
                 <VisionSolutionCards
                   content={props.content}

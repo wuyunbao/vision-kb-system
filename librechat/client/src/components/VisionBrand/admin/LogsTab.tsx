@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { History, ScrollText, Search, Sparkles } from 'lucide-react';
 import { Button, Input, Spinner } from '@librechat/client';
-import { cn } from '~/utils';
-import { adminFetch, type AuditLogItem, type OpLogItem } from './api';
+import { History, ScrollText, Search, Sparkles } from 'lucide-react';
 import {
   AdminCard,
   EmptyBlock,
@@ -11,6 +9,9 @@ import {
   SELECT_CLASS,
   StatusBadge,
 } from './ui';
+import { adminFetch, type AuditLogItem, type OpLogItem } from './api';
+import { useLocalize } from '~/hooks';
+import { cn } from '~/utils';
 
 export function LogsTab({
   token,
@@ -21,6 +22,7 @@ export function LogsTab({
   onNotify: (type: 'success' | 'error', text: string) => void;
   onMutated: () => void;
 }) {
+  const t = useLocalize();
   const [subTab, setSubTab] = useState<'audit' | 'ops'>('audit');
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [opLogs, setOpLogs] = useState<OpLogItem[]>([]);
@@ -55,10 +57,7 @@ export function LogsTab({
   const loadOpLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await adminFetch<{ items: OpLogItem[] }>(
-        '/api/admin/operation-logs',
-        token,
-      );
+      const { data } = await adminFetch<{ items: OpLogItem[] }>('/api/admin/operation-logs', token);
       setOpLogs(data.items);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : '加载后台操作日志失败');
@@ -80,6 +79,7 @@ export function LogsTab({
 
   const handleGenerateAdvice = async () => {
     setAdviceLoading(true);
+    setAdviceText('');
     try {
       const { data, message } = await adminFetch<{ advice: string }>(
         '/api/admin/audit-logs/advice',
@@ -127,10 +127,10 @@ export function LogsTab({
             size="sm"
             disabled={adviceLoading}
             onClick={handleGenerateAdvice}
-            className="bg-surface-inverted text-text-inverted hover:opacity-90 h-9 gap-1.5 text-xs"
+            className="bg-surface-inverted text-text-inverted h-9 gap-1.5 text-xs hover:opacity-90"
           >
             {adviceLoading ? <Spinner className="size-3.5" /> : <Sparkles className="size-3.5" />}
-            AI 归纳高频缺参 / 未收录优化建议
+            {t('com_review_analysis')}
           </Button>
         )}
       </div>
@@ -181,13 +181,13 @@ export function LogsTab({
             <AdminCard className="border-blue-500/30 bg-blue-500/5">
               <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
                 <Sparkles className="size-4" aria-hidden="true" />
-                AI 归因分析与系统优化建议
+                {t('com_review_report')}
               </div>
               <div className="text-sm leading-relaxed whitespace-pre-wrap">{adviceText}</div>
             </AdminCard>
           )}
 
-          <AdminCard className="p-0 overflow-hidden">
+          <AdminCard className="overflow-hidden p-0">
             <div className="border-border-light flex items-center justify-between border-b px-5 py-3">
               <span className="text-sm font-semibold">调用留痕明细</span>
               <span className="text-text-secondary text-xs">共 {auditLogs.length} 条</span>
@@ -262,7 +262,7 @@ export function LogsTab({
       )}
 
       {subTab === 'ops' && (
-        <AdminCard className="p-0 overflow-hidden">
+        <AdminCard className="overflow-hidden p-0">
           <div className="border-border-light flex items-center justify-between border-b px-5 py-3">
             <span className="text-sm font-semibold">管理员配置变更与操作留痕</span>
             <span className="text-text-secondary text-xs">共 {opLogs.length} 条</span>

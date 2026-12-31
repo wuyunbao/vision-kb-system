@@ -12,7 +12,7 @@ RUN pip install --no-cache-dir -i "${PIP_INDEX_URL}" --upgrade pip
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -i "${PIP_INDEX_URL}" -r requirements.txt
 
-COPY server.py ./
+COPY *.py /app/rag_service/
 RUN mkdir -p /app/data/rag_storage /app/data/inputs
 
 EXPOSE 9621
@@ -20,4 +20,4 @@ EXPOSE 9621
 HEALTHCHECK --interval=20s --timeout=5s --start-period=30s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9621/health', timeout=3)" || exit 1
 
-CMD ["python", "server.py"]
+CMD ["python", "-m", "rag_service.server"]

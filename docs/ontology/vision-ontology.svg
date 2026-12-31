@@ -1,0 +1,248 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2900 1490" width="100%" height="100%" style="background:#f8fafc">
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.2" fill="#DFE6EF" />
+    </pattern>
+    <marker id="arrow" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 1L15 8L0 15Z" fill="#64748B" />
+    </marker>
+    <marker id="limit" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M10 0H14V16H10Z" fill="#DC2626" />
+    </marker>
+  </defs>
+  <rect width="2900" height="1490" fill="#F8FAFC" />
+  <rect width="2900" height="1490" fill="url(#dots)" />
+  <rect x="0" y="0" width="2900" height="150" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1" />
+  <rect x="60" y="36" width="8" height="80" rx="3" fill="#0D9488" stroke="none" stroke-width="1" />
+  <text x="92" y="71.6" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="40" font-weight="700" fill="#132B46" text-anchor="start">机器视觉领域知识图谱本体</text>
+  <text x="94" y="112.48" font-family="Arial,Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#42566F" text-anchor="start">Machine Vision Knowledge Graph Ontology</text>
+  <rect x="1350" y="63" width="8" height="26" rx="3" fill="#2563EB" stroke="none" stroke-width="1" />
+  <text x="1372" y="82.48" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#132B46" text-anchor="start">业务需求层</text>
+  <rect x="1595" y="63" width="8" height="26" rx="3" fill="#0D9488" stroke="none" stroke-width="1" />
+  <text x="1617" y="82.48" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#132B46" text-anchor="start">方案配置层</text>
+  <rect x="1840" y="63" width="8" height="26" rx="3" fill="#D97706" stroke="none" stroke-width="1" />
+  <text x="1862" y="82.48" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#132B46" text-anchor="start">产品知识层</text>
+  <rect x="2085" y="63" width="8" height="26" rx="3" fill="#7C3AED" stroke="none" stroke-width="1" />
+  <text x="2107" y="82.48" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#132B46" text-anchor="start">知识证据层</text>
+  <rect x="2500" y="43" width="338" height="64" rx="16" fill="#EFF5FB" stroke="none" stroke-width="1" />
+  <text x="2669" y="83.5" font-family="Arial,Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#132B46" text-anchor="middle">GraphRAG   ·   V1.0</text>
+  <polyline id="HAS_REGION_Region" data-source="Workpiece" data-target="Region" points="350,290.0 550,290.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="TARGETS_Region" data-source="Task" data-target="Region" points="700.0,500 700.0,360" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="DEPENDS_ON_Upstream" data-source="Task" data-target="Upstream" points="550,570.0 350,570.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="IN_SCENARIO_Scenario" data-source="Solution" data-target="Scenario" points="1050,850.0 350,850.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="HAS_TASK_Task" data-source="Solution" data-target="Task" points="1050,822.0 850,598.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="HAS_STATION_Station" data-source="Solution" data-target="Station" points="1200.0,780 1200.0,640" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="EXECUTES_Task" data-source="Station" data-target="Task" points="1050,570.0 850,570.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="USES_SLOT_EquipmentSlot" data-source="Station" data-target="EquipmentSlot" points="1350,570.0 1550,570.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="CONTRIBUTES_TO_Task" data-source="EquipmentSlot" data-target="Task" points="1604.0,500 1604,432 790,432 790.0,500" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="PAIRED_WITH_Accessory" data-source="EquipmentSlot" data-target="Accessory" points="1775.0,500 1775,290 1600,290.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="SELECTS_Model" data-source="EquipmentSlot" data-target="Model" points="1850,570.0 2050,570.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="OF_BRAND_Brand" data-source="Model" data-target="Brand" points="2200.0,500 2200.0,360" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="IN_CATEGORY_Category" data-source="Model" data-target="Category" points="2320.0,500 2550,322.2" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="CANDIDATE_WITH_Partner" data-source="Model" data-target="Partner" points="2350,570.0 2550,570.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="9 6" />
+  <polyline id="EXCLUDES_Conflict" data-source="Model" data-target="Conflict" points="2350,602.2 2550,817.8" stroke="#DC2626" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#limit)" marker-start="url(#limit)" />
+  <polyline id="RECORDS_Solution" data-source="Case" data-target="Solution" points="1200.0,1070 1200.0,920" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="EVIDENCED_BY_Evidence" data-source="Solution" data-target="Evidence" points="1350,850.0 1550,850.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="EXTRACTED_FROM_Document" data-source="Evidence" data-target="Document" points="1700.0,920 1700.0,1070" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="ABOUT_Case" data-source="Document" data-target="Case" points="1550,1140.0 1350,1140.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="CONTAINS_IMAGE_Image" data-source="Document" data-target="Image" points="1850,1140.0 2050,1140.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="IMAGE_SOURCE_Evidence" data-source="Image" data-target="Evidence" points="2050,1112.0 1850,878.0" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="DEPICTS_Model" data-source="Image" data-target="Model" points="2200.0,1070 2200.0,640" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <polyline id="DEPICTS_Case" data-source="Image" data-target="Case" points="2200.0,1210 2200,1290 1200,1290 1200.0,1210" stroke="#64748B" stroke-width="3" fill="none" stroke-linejoin="round" marker-end="url(#arrow)" />
+  <rect x="50" y="220" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="51" y="230" width="7" height="120" rx="3" fill="#2563EB" />
+  <text x="73" y="262.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">工件</text>
+  <text x="73" y="296.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#2563EB" text-anchor="start">Workpiece</text>
+  <text x="73" y="333.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">待处理的实物及其材质与形态</text>
+  <rect x="550" y="220" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="551" y="230" width="7" height="120" rx="3" fill="#2563EB" />
+  <text x="573" y="262.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">部位</text>
+  <text x="573" y="296.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#2563EB" text-anchor="start">Region</text>
+  <text x="573" y="333.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">工件上可独立指定目标的区域</text>
+  <rect x="50" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="51" y="510" width="7" height="120" rx="3" fill="#2563EB" />
+  <text x="73" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">上游任务</text>
+  <text x="73" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#2563EB" text-anchor="start">Task</text>
+  <text x="73" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">为当前任务提供所需结果</text>
+  <text x="257" y="539.1" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#2563EB" text-anchor="start">角色副本</text>
+  <rect x="550" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5" />
+  <rect x="551" y="510" width="7" height="120" rx="3" fill="#2563EB" />
+  <text x="573" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">任务</text>
+  <text x="573" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#2563EB" text-anchor="start">Task</text>
+  <text x="573" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">按部位定义检测、定位或识别目标</text>
+  <rect x="50" y="780" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="51" y="790" width="7" height="120" rx="3" fill="#2563EB" />
+  <text x="73" y="822.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">场景</text>
+  <text x="73" y="856.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#2563EB" text-anchor="start">Scenario</text>
+  <text x="73" y="893.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">行业中的具体工序与作业条件</text>
+  <rect x="1050" y="780" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#0D9488" stroke-width="2.5" />
+  <rect x="1051" y="790" width="7" height="120" rx="3" fill="#0D9488" />
+  <text x="1073" y="822.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">方案</text>
+  <text x="1073" y="856.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#0D9488" text-anchor="start">Solution</text>
+  <text x="1073" y="893.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">一次配置决策的版本快照</text>
+  <rect x="1050" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="1051" y="510" width="7" height="120" rx="3" fill="#0D9488" />
+  <text x="1073" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">工位</text>
+  <text x="1073" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#0D9488" text-anchor="start">Station</text>
+  <text x="1073" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">方案中独立的作业位置或工序</text>
+  <rect x="1550" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#0D9488" stroke-width="2.5" />
+  <rect x="1551" y="510" width="7" height="120" rx="3" fill="#0D9488" />
+  <text x="1573" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">设备位</text>
+  <text x="1573" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#0D9488" text-anchor="start">EquipmentSlot</text>
+  <text x="1573" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">可计数的设备实例或待选位置</text>
+  <rect x="1300" y="220" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="1301" y="230" width="7" height="120" rx="3" fill="#0D9488" />
+  <text x="1323" y="262.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">配套设备位</text>
+  <text x="1323" y="296.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#0D9488" text-anchor="start">EquipmentSlot</text>
+  <text x="1323" y="333.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">在方案中与主设备实际配接</text>
+  <text x="1507" y="259.1" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#0D9488" text-anchor="start">角色副本</text>
+  <rect x="2050" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5" />
+  <rect x="2051" y="510" width="7" height="120" rx="3" fill="#D97706" />
+  <text x="2073" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">产品型号</text>
+  <text x="2073" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#D97706" text-anchor="start">Model</text>
+  <text x="2073" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">品牌目录中的型号及规格行引用</text>
+  <rect x="2050" y="220" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="2051" y="230" width="7" height="120" rx="3" fill="#D97706" />
+  <text x="2073" y="262.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">品牌</text>
+  <text x="2073" y="296.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#D97706" text-anchor="start">Brand</text>
+  <text x="2073" y="333.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">产品所属的标准品牌</text>
+  <rect x="2550" y="220" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="2551" y="230" width="7" height="120" rx="3" fill="#D97706" />
+  <text x="2573" y="262.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">产品类别</text>
+  <text x="2573" y="296.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#D97706" text-anchor="start">Category</text>
+  <text x="2573" y="333.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">具有共同筛选口径的产品类</text>
+  <rect x="2550" y="500" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="2551" y="510" width="7" height="120" rx="3" fill="#D97706" />
+  <text x="2573" y="542.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">候选型号</text>
+  <text x="2573" y="576.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#D97706" text-anchor="start">Model</text>
+  <text x="2573" y="613.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">需复核规格与工况的配套件</text>
+  <text x="2757" y="539.1" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#D97706" text-anchor="start">角色副本</text>
+  <rect x="2550" y="780" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="2551" y="790" width="7" height="120" rx="3" fill="#D97706" />
+  <text x="2573" y="822.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">互斥型号</text>
+  <text x="2573" y="856.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#D97706" text-anchor="start">Model</text>
+  <text x="2573" y="893.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">指定规格与条件下不可共用</text>
+  <text x="2757" y="819.1" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#D97706" text-anchor="start">角色副本</text>
+  <rect x="1050" y="1070" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="1051" y="1080" width="7" height="120" rx="3" fill="#7C3AED" />
+  <text x="1073" y="1112.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">案例</text>
+  <text x="1073" y="1146.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#7C3AED" text-anchor="start">Case</text>
+  <text x="1073" y="1183.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">记录应用背景、采用过程与结果</text>
+  <rect x="1550" y="1070" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="1551" y="1080" width="7" height="120" rx="3" fill="#7C3AED" />
+  <text x="1573" y="1112.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">文档</text>
+  <text x="1573" y="1146.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#7C3AED" text-anchor="start">Document</text>
+  <text x="1573" y="1183.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">可定位版本的手册或数据文件</text>
+  <rect x="2050" y="1070" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="2051" y="1080" width="7" height="120" rx="3" fill="#7C3AED" />
+  <text x="2073" y="1112.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">图片</text>
+  <text x="2073" y="1146.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#7C3AED" text-anchor="start">Image</text>
+  <text x="2073" y="1183.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">可独立检索的图像资源</text>
+  <rect x="1550" y="780" width="300" height="140" rx="15" fill="#FFFFFF" stroke="#CFD9E5" stroke-width="1.6" />
+  <rect x="1551" y="790" width="7" height="120" rx="3" fill="#7C3AED" />
+  <text x="1573" y="822.84" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#132B46" text-anchor="start">证据</text>
+  <text x="1573" y="856.46" font-family="Arial,Microsoft YaHei, sans-serif" font-size="19" font-weight="700" fill="#7C3AED" text-anchor="start">Evidence</text>
+  <text x="1573" y="893.44" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="16" font-weight="400" fill="#42566F" text-anchor="start">可回查原始陈述的最小片段</text>
+  <rect x="391.0" y="262.0" width="118" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="450.0" y="284.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">包含部位</text>
+  <text x="450.0" y="306.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">HAS_REGION</text>
+  <rect x="643.0" y="402.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="700.0" y="424.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">作用部位</text>
+  <text x="700.0" y="446.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">TARGETS</text>
+  <rect x="391.0" y="542.0" width="118" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="450.0" y="564.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">依赖结果</text>
+  <text x="450.0" y="586.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">DEPENDS_ON</text>
+  <rect x="636.0" y="822.0" width="128" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="700.0" y="844.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">适用场景</text>
+  <text x="700.0" y="866.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">IN_SCENARIO</text>
+  <rect x="893.0" y="682.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="950.0" y="704.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">承担任务</text>
+  <text x="950.0" y="726.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">HAS_TASK</text>
+  <rect x="1136.0" y="682.0" width="128" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1200.0" y="704.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">设置工位</text>
+  <text x="1200.0" y="726.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">HAS_STATION</text>
+  <rect x="893.0" y="542.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="950.0" y="564.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">执行任务</text>
+  <text x="950.0" y="586.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">EXECUTES</text>
+  <rect x="1393.0" y="542.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1450.0" y="564.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">配置设备</text>
+  <text x="1450.0" y="586.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">USES_SLOT</text>
+  <rect x="1041.0" y="404" width="158" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1120" y="426.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">参与任务</text>
+  <text x="1120" y="448.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">CONTRIBUTES_TO</text>
+  <rect x="1711.0" y="367" width="128" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1775" y="389.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">实际配接</text>
+  <text x="1775" y="411.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">PAIRED_WITH</text>
+  <rect x="1893.0" y="542.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1950.0" y="564.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">选用型号</text>
+  <text x="1950.0" y="586.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">SELECTS</text>
+  <rect x="2143.0" y="402.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="2200.0" y="424.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">归属品牌</text>
+  <text x="2200.0" y="446.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">OF_BRAND</text>
+  <rect x="2371.0" y="383.1" width="128" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="2435.0" y="405.88" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">归入类别</text>
+  <text x="2435.0" y="427.20000000000005" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">IN_CATEGORY</text>
+  <rect x="2371.0" y="492" width="158" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="2450" y="514.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">候选配套</text>
+  <text x="2450" y="536.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">CANDIDATE_WITH</text>
+  <rect x="2393.0" y="682.0" width="114" height="56" rx="11" fill="#FFF5F5" stroke="#F4A5A5" stroke-width="1" />
+  <text x="2450.0" y="704.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#DC2626" text-anchor="middle">条件互斥</text>
+  <text x="2450.0" y="726.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#DC2626" text-anchor="middle">EXCLUDES</text>
+  <rect x="1143.0" y="967.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1200.0" y="989.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">记录方案</text>
+  <text x="1200.0" y="1011.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">RECORDS</text>
+  <rect x="1381.0" y="822.0" width="138" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1450.0" y="844.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">有据可查</text>
+  <text x="1450.0" y="866.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">EVIDENCED_BY</text>
+  <rect x="1621.0" y="967.0" width="158" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1700.0" y="989.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">摘自</text>
+  <text x="1700.0" y="1011.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">EXTRACTED_FROM</text>
+  <rect x="1393.0" y="1112.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1450.0" y="1134.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">涉及主题</text>
+  <text x="1450.0" y="1156.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">ABOUT</text>
+  <rect x="1871.0" y="1112.0" width="158" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1950.0" y="1134.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">包含插图</text>
+  <text x="1950.0" y="1156.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">CONTAINS_IMAGE</text>
+  <rect x="1881.0" y="967.0" width="138" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1950.0" y="989.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">图像依据</text>
+  <text x="1950.0" y="1011.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">IMAGE_SOURCE</text>
+  <rect x="2143.0" y="827.0" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="2200.0" y="849.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">描绘对象</text>
+  <text x="2200.0" y="871.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">DEPICTS</text>
+  <rect x="1643.0" y="1262" width="114" height="56" rx="11" fill="#FFFFFF" stroke="#DAE2EB" stroke-width="1" />
+  <text x="1700" y="1284.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="middle">描绘对象</text>
+  <text x="1700" y="1306.1" font-family="Arial,Microsoft YaHei, sans-serif" font-size="15" font-weight="700" fill="#42566F" text-anchor="middle">DEPICTS</text>
+  <rect x="50" y="1005" width="900" height="206" rx="14" fill="#FFFFFF" stroke="#DDE5EF" stroke-width="1" />
+  <text x="74" y="1044.14" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#7C3AED" text-anchor="start">关系范围    /    代表性连线</text>
+  <text x="74" y="1085.78" font-family="Arial,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="start">ABOUT</text>
+  <text x="265" y="1086.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">文档可涉及产品型号、产品类别或案例。</text>
+  <text x="74" y="1119.78" font-family="Arial,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="start">DEPICTS</text>
+  <text x="265" y="1120.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">图片可描绘产品型号、产品类别、部位或案例。</text>
+  <text x="74" y="1153.78" font-family="Arial,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="start">EVIDENCED_BY</text>
+  <text x="265" y="1154.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">除图片、证据外的 12 类实体均适用。图中以方案为例。</text>
+  <text x="74" y="1187.78" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="17" font-weight="700" fill="#132B46" text-anchor="start">证据核验状态</text>
+  <text x="265" y="1188.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">已核、待核、冲突。状态独立于关系线型。</text>
+  <rect x="2450" y="1005" width="400" height="206" rx="14" fill="#FFFFFF" stroke="#DDE5EF" stroke-width="1" />
+  <text x="2474" y="1044.14" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="21" font-weight="700" fill="#7C3AED" text-anchor="start">图片反查</text>
+  <text x="2474" y="1086.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">图中可见须有图面或图注依据。</text>
+  <text x="2474" y="1120.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">案例实装仅取有据的采用版本，</text>
+  <text x="2474" y="1154.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">不能据此断定设备在图中可见。</text>
+  <text x="2474" y="1188.12" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="18" font-weight="400" fill="#42566F" text-anchor="start">相似案例仅提供候选。</text>
+  <rect x="0" y="1360" width="2900" height="130" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1" />
+  <text x="55" y="1432.16" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#132B46" text-anchor="start">图例</text>
+  <rect x="200" y="1423" width="90" height="3" rx="3" fill="#64748B" stroke="none" stroke-width="1" />
+  <text x="312" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="400" fill="#132B46" text-anchor="start">普通业务关联</text>
+  <rect x="585" y="1423" width="15" height="3" rx="3" fill="#64748B" stroke="none" stroke-width="1" />
+  <rect x="607" y="1423" width="15" height="3" rx="3" fill="#64748B" stroke="none" stroke-width="1" />
+  <rect x="629" y="1423" width="15" height="3" rx="3" fill="#64748B" stroke="none" stroke-width="1" />
+  <rect x="651" y="1423" width="15" height="3" rx="3" fill="#64748B" stroke="none" stroke-width="1" />
+  <text x="697" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="400" fill="#132B46" text-anchor="start">条件性候选，仍需复核</text>
+  <rect x="1060" y="1423" width="90" height="3" rx="3" fill="#DC2626" stroke="none" stroke-width="1" />
+  <rect x="1060" y="1414" width="4" height="21" rx="3" fill="#DC2626" stroke="none" stroke-width="1" />
+  <rect x="1150" y="1414" width="4" height="21" rx="3" fill="#DC2626" stroke="none" stroke-width="1" />
+  <text x="1172" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="400" fill="#132B46" text-anchor="start">条件互斥，对称且不传递</text>
+  <text x="1590" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="700" fill="#2563EB" text-anchor="start">角色副本</text>
+  <text x="1700" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="400" fill="#132B46" text-anchor="start">同一实体类型的不同职责</text>
+  <text x="2130" y="1430.8" font-family="Microsoft YaHei,Microsoft YaHei, sans-serif" font-size="20" font-weight="400" fill="#42566F" text-anchor="start">实际配接仅记录方案配置，不代表通用兼容。</text>
+</svg>

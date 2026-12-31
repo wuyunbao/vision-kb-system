@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
 import io
 import os
 import re
@@ -12,7 +13,8 @@ from typing import Any
 import httpx
 from sqlalchemy import Engine, text
 
-from services import safe_str, write_admin_op_log
+from services import safe_str
+from material import UnsafeMaterial, clean, delimited, restricted, table
 
 ALLOWED_DOC_EXTENSIONS: tuple[str, ...] = (".pdf", ".docx", ".pptx", ".html", ".htm", ".md", ".txt")
 DOC_TYPES: tuple[str, ...] = (
@@ -24,36 +26,81 @@ DOC_TYPES: tuple[str, ...] = (
 )
 
 
-def _extract_docx(raw: bytes) -> str:
-    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-        xml_name = "word/document.xml" if "word/document.xml" in zf.namelist() else "word\\document.xml"
-        tree = ET.fromstring(zf.read(xml_name))
-    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-    lines = ["".join(t.text or "" for t in p.findall(".//w:t", ns)).strip() for p in tree.findall(".//w:p", ns)]
-    return "\n".join(line for line in lines if line)
+class _HTML(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self.rows: list[list[str]] | None = None
+        self.cell = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "table":
+            if self.rows is not None:
+                raise UnsafeMaterial
+            self.rows = []
+        elif self.rows is not None:
+            if tag == "tr":
+                self.rows.append([])
+            elif tag in ("th", "td"):
+                if not self.rows or any(k in ("colspan", "rowspan") and v != "1" for k, v in attrs):
+                    raise UnsafeMaterial
+                self.rows[-1].append("")
+                self.cell = True
+        elif tag in ("br", "p", "li", "div", "section", "h1", "h2", "h3", "h4", "hr"):
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "table" and self.rows is not None:
+            self.parts.extend(("\n", table(self.rows), "\n"))
+            self.rows = None
+        elif tag in ("th", "td", "tr"):
+            self.cell = False
+        elif tag in ("p", "li", "div", "section", "h1", "h2", "h3", "h4"):
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self.rows is None:
+            self.parts.append(data)
+        elif self.cell:
+            self.rows[-1][-1] += data.strip()
+        elif data.strip():
+            raise UnsafeMaterial
 
 
-def _extract_pptx(raw: bytes) -> str:
-    """无重型依赖解析 .pptx 全部幻灯片正文与备注文本（按页码顺序）。"""
-    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
-    sections: list[str] = []
-    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-        slide_names = sorted(
-            (n for n in zf.namelist() if re.match(r"^ppt/slides/slide\d+\.xml$", n)),
-            key=lambda s: int(re.findall(r"\d+", s)[-1]),
-        )
-        for idx, sname in enumerate(slide_names, start=1):
-            tree = ET.fromstring(zf.read(sname))
-            texts = [t.text.strip() for t in tree.findall(".//a:t", ns) if t.text and t.text.strip()]
-            note_name = f"ppt/notesSlides/notesSlide{idx}.xml"
-            if note_name in zf.namelist():
-                ntree = ET.fromstring(zf.read(note_name))
-                note_texts = [t.text.strip() for t in ntree.findall(".//a:t", ns) if t.text and t.text.strip()]
-                if note_texts:
-                    texts.append("【备注】" + " ".join(note_texts))
-            if texts:
-                sections.append(f"## 第 {idx} 页\n" + "\n".join(texts))
-    return "\n\n".join(sections).strip()
+def _office(tree: ET.Element) -> str:
+    result: list[str] = []
+
+    def visit(node: ET.Element) -> None:
+        if node.tag.endswith("}tbl"):
+            if any(x.tag.endswith(("}gridSpan", "}vMerge", "}tbl")) for x in list(node.iter())[1:]):
+                raise UnsafeMaterial
+            rows = [["".join(t.text or "" for t in cell.findall(".//{*}t")).strip()
+                     for cell in row.findall("{*}tc")] for row in node.findall("{*}tr")]
+            result.append(table(rows))
+        elif node.tag.endswith("}p"):
+            result.append("".join(t.text or "" for t in node.findall(".//{*}t")))
+        else:
+            for child in node:
+                visit(child)
+
+    visit(tree)
+    return "\n".join(result)
+
+
+def _extract_office(raw: bytes, slides: bool) -> str:
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if not slides:
+            name = next(n for n in archive.namelist() if n.replace("\\", "/") == "word/document.xml")
+            return _office(ET.fromstring(archive.read(name)))
+        files = sorted((n for n in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                       key=lambda n: int(re.findall(r"\d+", n)[0]))
+        sections = []
+        for i, name in enumerate(files, 1):
+            sections.extend([f"## 第 {i} 页", _office(ET.fromstring(archive.read(name)))])
+            note = name.replace("slides/slide", "notesSlides/notesSlide")
+            if note in archive.namelist():
+                sections.append(_office(ET.fromstring(archive.read(note))))
+        return "\n".join(sections)
 
 
 def _extract_pdf(raw: bytes) -> str:
@@ -72,16 +119,23 @@ def extract_document_text(filename: str, raw: bytes) -> str:
     """统一提取多格式文档纯文本（支持 .pdf / .docx / .pptx / .html / .md / .txt）。"""
     lower = filename.lower().strip()
     if lower.endswith(".pdf"):
-        return _extract_pdf(raw)
-    if lower.endswith(".docx"):
-        return _extract_docx(raw)
-    if lower.endswith(".pptx"):
-        return _extract_pptx(raw)
-    decoded = raw.decode("utf-8", errors="ignore")
-    if lower.endswith((".html", ".htm")):
-        decoded = re.sub(r"<(script|style|svg)[^>]*>.*?</\1>", " ", decoded, flags=re.DOTALL | re.IGNORECASE)
-        decoded = re.sub(r"<[^>]+>", "\n", decoded)
-    return re.sub(r"\n{3,}", "\n\n", decoded).strip()
+        decoded = _extract_pdf(raw)
+        if restricted(decoded):
+            raise UnsafeMaterial  # PDF 阅读顺序不能保证列与表头仍然对应
+    elif lower.endswith((".docx", ".pptx")):
+        decoded = _extract_office(raw, lower.endswith(".pptx"))
+    elif lower.endswith((".html", ".htm")):
+        parser = _HTML()
+        parser.feed(re.sub(r"<(script|style|svg)\b[^>]*>.*?</\1>", "", raw.decode("utf-8-sig"), flags=re.S | re.I))
+        parser.close()
+        if parser.rows is not None:
+            raise UnsafeMaterial
+        decoded = "".join(parser.parts)
+    elif lower.endswith((".txt", ".md")):
+        decoded = delimited(raw.decode("utf-8-sig"))
+    else:
+        raise UnsafeMaterial
+    return clean(decoded, strict=True)
 
 
 def _lightrag_headers() -> dict[str, str]:
@@ -90,30 +144,6 @@ def _lightrag_headers() -> dict[str, str]:
     if api_key:
         headers["X-API-Key"] = api_key
     return headers
-
-
-def push_document_to_lightrag(text_content: str, file_source: str) -> tuple[bool, str]:
-    base_url = (os.getenv("LIGHTRAG_BASE_URL") or "").rstrip("/")
-    if not base_url:
-        return False, "未配置 LIGHTRAG_BASE_URL"
-    timeout = float(os.getenv("LIGHTRAG_TIMEOUT_SECONDS") or "60")
-    try:
-        with httpx.Client(timeout=timeout) as client:
-            resp = client.post(
-                f"{base_url}/documents/text",
-                json={"text": text_content, "file_source": file_source},
-                headers=_lightrag_headers(),
-            )
-        if resp.status_code == 409:
-            return True, "该文档已存在于 LightRAG 知识库队列中"
-        resp.raise_for_status()
-        return True, "已成功推送至 LightRAG 知识图谱入库队列"
-    except httpx.TimeoutException:
-        return False, "LightRAG 推送超时，请稍后重试"
-    except httpx.HTTPStatusError as exc:
-        return False, f"LightRAG 返回异常状态码 {exc.response.status_code}"
-    except httpx.RequestError:
-        return False, "LightRAG 服务暂不可用，请检查容器状态"
 
 
 def get_lightrag_status(engine: Engine) -> dict[str, Any]:
@@ -146,7 +176,7 @@ def get_lightrag_status(engine: Engine) -> dict[str, Any]:
                 text(
                     "SELECT id, created_at, operator_email, action, target, detail "
                     "FROM admin_operation_logs "
-                    "WHERE action IN ('upload_kb_document', 'upload_reviewed_solution', 'approve_feedback') "
+                    "WHERE action IN ('upload_kb_document', 'upload_reviewed_solution', 'approve_feedback', 'review_approve') AND (action <> 'review_approve' OR detail->>'kind'='knowledge') "
                     "ORDER BY id DESC LIMIT 40"
                 )
             ).mappings().all()
@@ -176,37 +206,3 @@ def get_lightrag_status(engine: Engine) -> dict[str, Any]:
         "allowed_extensions": list(ALLOWED_DOC_EXTENSIONS),
         "recent_uploads": recent_uploads,
     }
-
-
-def ingest_kb_document(
-    engine: Engine,
-    operator_email: str,
-    filename: str,
-    raw: bytes,
-    doc_type: str,
-    category: str,
-) -> dict[str, Any]:
-    """解析单份知识库文档并推送 LightRAG，同时写入管理员操作留痕。"""
-    ext = os.path.splitext(filename.lower())[1]
-    if ext not in ALLOWED_DOC_EXTENSIONS:
-        return {"filename": filename, "ok": False, "chars": 0, "message": f"不支持的文件格式 {ext or '未知'}"}
-    try:
-        parsed = extract_document_text(filename, raw)
-    except Exception as exc:  # noqa: BLE001
-        return {"filename": filename, "ok": False, "chars": 0, "message": f"文档解析失败：{type(exc).__name__}"}
-
-    if len(parsed.strip()) < 20:
-        hint = "（若为纯图片扫描版 PDF，请先 OCR 转为可选中文本 PDF 或 Markdown 后再上传）" if ext == ".pdf" else ""
-        return {"filename": filename, "ok": False, "chars": len(parsed), "message": f"提取有效文本过短（<20字），已跳过入库{hint}"}
-
-    wrapped = f"【知识库文档类型】{doc_type}\n【业务分类】{category}\n【来源文件】{filename}\n\n{parsed}"
-    ok, msg = push_document_to_lightrag(wrapped, f"kb-{doc_type}-{filename}")
-    if ok:
-        write_admin_op_log(
-            engine,
-            operator_email,
-            "upload_kb_document",
-            filename,
-            {"doc_type": doc_type, "category": category, "chars": len(parsed)},
-        )
-    return {"filename": filename, "ok": ok, "chars": len(parsed), "message": msg}

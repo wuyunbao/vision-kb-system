@@ -148,6 +148,12 @@ services:
       - ./mcp_server/brand_catalog.py:/app/brand_catalog.py:ro
       - ./volumes/lightrag/rag_storage:/app/data/rag_storage
       - ./volumes/lightrag/inputs:/app/data/inputs
+      - type: bind
+        source: ./config/brands.json
+        target: /app/config/brands.json
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       embedding:
         condition: service_healthy
@@ -210,6 +216,12 @@ services:
       TERMINOLOGY_PATH: /app/config/terminology_mapping.json
     volumes:
       - ./exports:/app/exports
+      - type: bind
+        source: ./config/brands.json
+        target: /app/config/brands.json
+        read_only: true
+        bind:
+          create_host_path: false
       - ./skills:/app/skills:ro
       - ./config/terminology_mapping.json:/app/config/terminology_mapping.json:ro
     depends_on:

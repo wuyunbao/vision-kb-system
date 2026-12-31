@@ -24,17 +24,19 @@ def create_word_template(output_path: Path | None = None) -> Path:
     document.add_heading("01 需求描述", level=1)
     document.add_paragraph("{{ requirements_text }}")
 
-    document.add_heading("02 系统架构与光学验证", level=1)
+    document.add_heading("02 视觉系统整体布局", level=1)
     document.add_paragraph("工位与光路拓扑：{{ topology_text }}")
     document.add_paragraph("光学/几何公式核算：{{ formula_text }}")
 
-    document.add_heading("03 硬件选型配置与兼容校核", level=1)
+    document.add_heading("03 硬件选型配置", level=1)
     document.add_paragraph("{{ hardware_text }}")
 
-    document.add_heading("04 视觉工作流程与算法逻辑", level=1)
+    document.add_heading("04 视觉系统工作流程", level=1)
     document.add_paragraph("{{ workflow_text }}")
 
-    document.add_heading("05 风险评估、兜底方案与验收要点", level=1)
+    document.add_heading("05 视觉算法推荐及基本逻辑", level=1)
+    document.add_paragraph("{{ algorithm_text }}")
+    document.add_heading("附注 · 配套依据、风险与验收要点", level=2)
     document.add_paragraph("{{ notes_text }}")
 
     document.add_paragraph("价格与口径声明：本方案硬件参数以参数库为准，未收录品类已如实标注；价格仅提供档位（经济/主流/高端），具体单价与交期以正式商务报价单为准。")

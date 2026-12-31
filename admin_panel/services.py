@@ -8,7 +8,10 @@ from typing import Any
 
 import httpx
 from pymongo import MongoClient
-from sqlalchemy import Engine, create_engine, text
+from pymongo.errors import PyMongoError
+from sqlalchemy import Connection, Engine, create_engine, text
+
+from solution_text import solution_preview
 
 STANDARD_CATEGORIES: tuple[str, ...] = (
     "表面缺陷检测",
@@ -97,6 +100,15 @@ def write_admin_op_log(
         pass
 
 
+def current_admin(email: str, uri: str) -> bool:
+    try:
+        with MongoClient(uri, timeoutMS=2500) as client:
+            users = client.get_default_database()["users"]
+            return bool(users.find_one({"email": email, "role": "ADMIN"}, {"_id": 1}))
+    except (PyMongoError, ValueError):
+        return False
+
+
 def verify_librechat_jwt(token: str) -> tuple[bool, str]:
     """调用 LibreChat /api/user 校验 JWT 登录态并核验 ADMIN 角色。"""
     cleaned = (token or "").strip()
@@ -112,11 +124,17 @@ def verify_librechat_jwt(token: str) -> tuple[bool, str]:
         if resp.status_code != 200:
             return False, ""
         data = resp.json()
-        if str(data.get("role") or "").upper() != "ADMIN":
+        if not isinstance(data, dict) or data.get("role") != "ADMIN":
             return False, ""
-        email = str(data.get("email") or data.get("username") or "").strip()
-        return bool(email), email
-    except (httpx.RequestError, ValueError):
+        email = data.get("email")
+        if not isinstance(email, str) or "@" not in email:
+            return False, ""
+        email = email.strip().lower()
+        uri = os.getenv("MONGO_URI")
+        if uri and not current_admin(email, uri):
+            return False, ""
+        return True, email
+    except (httpx.RequestError, ValueError, PyMongoError):
         return False, ""
 
 
@@ -128,7 +146,7 @@ def get_overview_metrics(engine: Engine, mongo_uri: str) -> dict[str, Any]:
                 "SELECT "
                 "COUNT(*) FILTER (WHERE tool_name = 'render_and_export_solution' AND solution_json IS NOT NULL) AS solutions_total, "
                 "COUNT(*) FILTER (WHERE review_status = 'pending') AS pending_reviews, "
-                "COUNT(*) FILTER (WHERE issue_category <> '' AND issue_category <> '已复核无问题') AS annotated_issues, "
+                "COUNT(*) FILTER (WHERE tool_name='render_and_export_solution' AND solution_json IS NOT NULL AND issue_category <> '' AND issue_category <> '已复核无问题') AS annotated_issues, "
                 "COUNT(*) AS audit_total "
                 "FROM audit_logs"
             )
@@ -176,6 +194,51 @@ def list_solution_categories(engine: Engine) -> list[str]:
     return merged
 
 
+def _technical_match(engine: Engine) -> str:
+    """两服务独立部署。仅展开技术白名单的标量，关键词始终绑定到 :kw。"""
+    sqlite = engine.dialect.name == "sqlite"
+    like = "LIKE" if sqlite else "ILIKE"
+    fields = {
+        "selected_hardware": ("brand", "model", "category", "reason", "key_params"),
+        "bom": ("brand", "model", "category", "key_params", "note"),
+        "algorithm_recommendations": ("task", "region", "method", "decision", "basis"),
+    }
+    terms = [f"question {like} :kw"]
+    for name in ("title", "summary", "requirement_summary", "requirements"):
+        if sqlite:
+            terms.append(f"json_type(solution_json, '$.{name}')='text' AND solution_json->>'{name}' LIKE :kw")
+        else:
+            terms.append(f"jsonb_typeof(solution_json->'{name}')='string' AND solution_json->>'{name}' ILIKE :kw")
+    for name, keys in {"requirements": (), **fields}.items():
+        if sqlite:
+            source = f"json_each(CASE WHEN json_type(solution_json,'$.{name}')='array' THEN solution_json END, '$.{name}') AS e"
+            match = "e.type='text' AND e.value LIKE :kw"
+            if keys:
+                checks = [f"json_type(e.value,'$.{k}')='text' AND e.value->>'{k}' LIKE :kw" for k in keys]
+                match = "CASE WHEN e.type='object' THEN (" + " OR ".join(checks) + ") END"
+        else:
+            field = f"solution_json->'{name}'"
+            source = f"jsonb_array_elements(CASE WHEN jsonb_typeof({field})='array' THEN {field} END) AS e(v)"
+            match = "jsonb_typeof(v)='string' AND v #>> '{}' ILIKE :kw"
+            if keys:
+                match = " OR ".join(f"jsonb_typeof(v->'{k}')='string' AND v->>'{k}' ILIKE :kw" for k in keys)
+        terms.append(f"EXISTS (SELECT 1 FROM {source} WHERE {match})")
+    return "(" + " OR ".join(terms) + ")"
+
+
+def history_filter(engine: Engine) -> str:
+    if engine.dialect.name == "sqlite":
+        return "json_type(solution_json)='object' AND solution_json <> '{}'"
+    return "jsonb_typeof(solution_json)='object' AND solution_json <> '{}'::jsonb"
+
+
+def record_action(conn: Connection, operator: str, action: str, target: str, detail: dict[str, Any]) -> None:
+    field = ":data" if conn.dialect.name == "sqlite" else "CAST(:data AS jsonb)"
+    conn.execute(text("INSERT INTO admin_operation_logs(operator_email,action,target,detail) "
+                      "VALUES(:op,:action,:target," + field + ")"),
+                 dict(op=operator, action=action, target=target, data=json.dumps(detail, ensure_ascii=False)))
+
+
 def query_solutions(
     engine: Engine,
     category: str | None = None,
@@ -184,7 +247,7 @@ def query_solutions(
     keyword: str | None = None,
     limit: int = 100,
 ) -> list[dict[str, Any]]:
-    clauses = ["tool_name = 'render_and_export_solution'", "solution_json IS NOT NULL"]
+    clauses = ["tool_name = 'render_and_export_solution'", history_filter(engine)]
     params: dict[str, Any] = {"limit": max(1, min(limit, 300))}
     if category:
         clauses.append("solution_category = :category")
@@ -196,7 +259,7 @@ def query_solutions(
         clauses.append("COALESCE(user_email, '') ILIKE :uemail")
         params["uemail"] = f"%{user_email}%"
     if keyword:
-        clauses.append("(COALESCE(question, '') ILIKE :kw OR solution_json::text ILIKE :kw)")
+        clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"
 
     sql = (
@@ -235,28 +298,22 @@ def update_solution_annotation(
     engine: Engine,
     operator_email: str,
     log_id: int,
-    category: str,
-    issue_category: str,
-    review_note: str,
+    category: str | None = None,
+    issue_category: str | None = None,
+    review_note: str | None = None,
 ) -> bool:
-    cleaned_cat = category.strip() or "未分类"
     with engine.begin() as conn:
-        res = conn.execute(
-            text(
-                "UPDATE audit_logs SET solution_category = :cat, issue_category = :issue, "
-                "review_note = :note WHERE id = :id"
-            ),
-            {"cat": cleaned_cat, "issue": issue_category.strip(), "note": review_note.strip(), "id": log_id},
-        )
-    if res.rowcount == 0:
-        return False
-    write_admin_op_log(
-        engine,
-        operator_email,
-        "update_solution_annotation",
-        f"audit_logs#{log_id}",
-        {"category": cleaned_cat, "issue_category": issue_category.strip(), "review_note": review_note.strip()[:200]},
-    )
+        res = conn.execute(text("""
+            UPDATE audit_logs SET solution_category=COALESCE(:cat,solution_category),
+              issue_category=COALESCE(:issue,issue_category), review_note=COALESCE(:note,review_note)
+            WHERE id=:id AND tool_name='render_and_export_solution'
+              AND """ + history_filter(engine)),
+            dict(id=log_id, cat=category if category != "" else "未分类", issue=issue_category, note=review_note))
+        if res.rowcount != 1:
+            return False
+        record_action(conn, operator_email, "update_solution_annotation", str(log_id),
+                      {"category_changed": category is not None, "note_changed": review_note is not None,
+                       "issue": issue_category})
     return True
 
 
@@ -266,8 +323,12 @@ def query_audit_logs(
     review_status: str | None = None,
     keyword: str | None = None,
     limit: int = 150,
+    *, solutions_only: bool = False,
 ) -> list[dict[str, Any]]:
     clauses = ["1 = 1"]
+    if solutions_only:
+        tool_name = "render_and_export_solution"
+        clauses.append(history_filter(engine))
     params: dict[str, Any] = {"limit": max(1, min(limit, 300))}
     if tool_name:
         clauses.append("tool_name = :tool_name")
@@ -276,7 +337,7 @@ def query_audit_logs(
         clauses.append("review_status = :review_status")
         params["review_status"] = review_status
     if keyword:
-        clauses.append("(COALESCE(question, '') ILIKE :kw OR COALESCE(solution_json::text, '') ILIKE :kw)")
+        clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"
 
     sql = (
@@ -302,7 +363,7 @@ def query_audit_logs(
                 "issue_category": safe_str(row["issue_category"]),
                 "review_note": safe_str(row["review_note"]),
                 "result_summary": safe_str(row["result_summary"]),
-                "solution_preview": json.dumps(row["solution_json"], ensure_ascii=False, default=str)[:1200]
+                "solution_preview": solution_preview(row["solution_json"])
                 if row["solution_json"] is not None
                 else "",
                 "review_status": safe_str(row["review_status"]) or "pending",

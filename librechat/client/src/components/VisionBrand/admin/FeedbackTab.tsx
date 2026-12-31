@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
-import { Check, FileUp, Sparkles, Upload, XCircle } from 'lucide-react';
+import { FileUp, Sparkles, XCircle } from 'lucide-react';
 import { Button, Input, Spinner } from '@librechat/client';
-import { cn } from '~/utils';
+import { AdminCard, EmptyBlock, LoadingBlock, SELECT_CLASS, StatusBadge } from './ui';
 import { adminFetch, type AuditLogItem, type SolutionItem } from './api';
-import {
-  AdminCard,
-  EmptyBlock,
-  LoadingBlock,
-  SELECT_CLASS,
-  StatusBadge,
-} from './ui';
+import { useLocalize } from '~/hooks';
+import { Review } from './Review';
+import { cn } from '~/utils';
 
 interface PendingFeedbackResp {
   pending: AuditLogItem[];
@@ -25,6 +21,7 @@ export function FeedbackTab({
   onNotify: (type: 'success' | 'error', text: string) => void;
   onMutated: () => void;
 }) {
+  const t = useLocalize();
   const [pending, setPending] = useState<AuditLogItem[]>([]);
   const [recentSolutions, setRecentSolutions] = useState<SolutionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +33,7 @@ export function FeedbackTab({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [chars, setChars] = useState(0);
-  const [uploadBusy, setUploadBusy] = useState<'parse' | 'ingest' | 'diff_advice' | null>(null);
+  const [uploadBusy, setUploadBusy] = useState<'parse' | 'diff_advice' | null>(null);
   const [diffAdvice, setDiffAdvice] = useState('');
 
   const loadData = useCallback(async () => {
@@ -61,10 +58,7 @@ export function FeedbackTab({
     void loadData();
   }, [loadData]);
 
-  const callUpload = async (
-    targetFile: File,
-    action: 'parse' | 'ingest' | 'diff_advice',
-  ) => {
+  const callUpload = async (targetFile: File, action: 'parse' | 'diff_advice') => {
     setUploadBusy(action);
     try {
       const fd = new FormData();
@@ -83,9 +77,6 @@ export function FeedbackTab({
       if (action === 'parse') {
         setPreview(data.preview || '');
         setChars(data.chars || 0);
-      } else if (action === 'ingest') {
-        onNotify('success', message);
-        onMutated();
       } else if (action === 'diff_advice') {
         setDiffAdvice(data.advice || '');
         onNotify('success', message);
@@ -101,6 +92,7 @@ export function FeedbackTab({
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0] ?? null;
     setFile(picked);
+    setPreview('');
     setDiffAdvice('');
     if (picked) {
       void callUpload(picked, 'parse');
@@ -110,7 +102,7 @@ export function FeedbackTab({
     }
   };
 
-  const handleReview = async (decision: 'approved' | 'rejected') => {
+  const handleReview = async (decision: 'rejected') => {
     if (!selectedPendingId) return;
     setReviewBusy(true);
     try {
@@ -140,9 +132,7 @@ export function FeedbackTab({
         <div className="border-border-light flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <div>
             <h2 className="text-sm font-semibold">1. 人工复核定稿方案上传与差异归因</h2>
-            <p className="text-text-secondary mt-0.5 text-xs">
-              上传甲方工程师修订后的定稿方案（.docx / .html / .md / .txt），可一键沉淀至 LightRAG 优质案例库或生成差异归因调优建议。
-            </p>
+            <p className="text-text-secondary mt-0.5 text-xs">{t('com_review_parse')}</p>
           </div>
         </div>
 
@@ -150,9 +140,11 @@ export function FeedbackTab({
           <label className="flex flex-col gap-1 text-xs md:col-span-2">
             <span className="text-text-secondary">关联原生成方案（可选，用于差异归因对比）</span>
             <select
+              disabled={uploadBusy !== null}
               value={refId}
               onChange={(e) => {
                 const nextId = e.target.value;
+                setDiffAdvice('');
                 setRefId(nextId);
                 const match = recentSolutions.find((s) => String(s.id) === nextId);
                 if (match?.solution_category) {
@@ -161,13 +153,24 @@ export function FeedbackTab({
               }}
               className={SELECT_CLASS}
             >
-              <option value="0">不关联原记录（直接作为新增优质案例入库）</option>
+              <option value="0">{t('com_review_id')}</option>
               {recentSolutions.map((s) => (
                 <option key={s.id} value={String(s.id)}>
                   #{s.id} [{s.solution_category}] {s.title.slice(0, 48)}
                 </option>
               ))}
             </select>
+            <Input
+              disabled={uploadBusy !== null}
+              value={refId}
+              aria-label={t('com_review_id')}
+              type="number"
+              min="1"
+              onChange={(e) => {
+                setRefId(e.target.value);
+                setDiffAdvice('');
+              }}
+            />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             <span className="text-text-secondary">案例分类标签</span>
@@ -190,6 +193,7 @@ export function FeedbackTab({
           <input
             type="file"
             accept=".pdf,.docx,.pptx,.html,.htm,.md,.txt"
+            disabled={uploadBusy !== null}
             onChange={handleFileChange}
             className="hidden"
           />
@@ -201,20 +205,13 @@ export function FeedbackTab({
               {preview}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                disabled={!file || uploadBusy !== null}
-                onClick={() => file && callUpload(file, 'ingest')}
-                className="bg-surface-inverted text-text-inverted hover:opacity-90 h-9 gap-1.5"
-              >
-                {uploadBusy === 'ingest' ? (
-                  <Spinner className="size-4" />
-                ) : (
-                  <Upload className="size-4" />
-                )}
-                写入 LightRAG 优质案例库
-              </Button>
+              <Review
+                kind="knowledge"
+                token={token}
+                initial={preview}
+                source={file?.name}
+                onDone={onMutated}
+              />
               <Button
                 type="button"
                 variant="outline"
@@ -245,12 +242,10 @@ export function FeedbackTab({
         )}
       </AdminCard>
 
-      <AdminCard className="p-0 overflow-hidden">
+      <AdminCard className="overflow-hidden p-0">
         <div className="border-border-light flex items-center justify-between border-b px-5 py-3.5">
           <div>
-            <h2 className="text-sm font-semibold">
-              2. 待审核历史记录逐条反哺 ({pending.length})
-            </h2>
+            <h2 className="text-sm font-semibold">2. 待审核历史记录逐条反哺 ({pending.length})</h2>
             <p className="text-text-secondary mt-0.5 text-xs">
               抽查工具调用与方案生成留痕，优质样本审核通过后自动推送 LightRAG 知识图谱。
             </p>
@@ -333,16 +328,19 @@ export function FeedbackTab({
                   </div>
 
                   <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={reviewBusy}
-                      onClick={() => handleReview('approved')}
-                      className="bg-surface-inverted text-text-inverted hover:opacity-90 h-9 gap-1.5"
-                    >
-                      {reviewBusy ? <Spinner className="size-4" /> : <Check className="size-4" />}
-                      审核通过并反哺 LightRAG
-                    </Button>
+                    {activePending.solution_preview && (
+                      <Review
+                        token={token}
+                        kind="knowledge"
+                        source={activePending.solution_category}
+                        feedback={activePending.id}
+                        onDone={(message) => {
+                          onNotify('success', message);
+                          void loadData();
+                          onMutated();
+                        }}
+                      />
+                    )}
                     <Button
                       type="button"
                       variant="outline"
