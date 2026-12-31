@@ -1,6 +1,7 @@
 import { useLocalize } from '~/hooks';
 import { ExportButton } from './ProtectedExport';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import VisionSolutionFeedbackBar from './VisionSolutionFeedbackBar';
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAtom } from 'jotai';
 import {
   CheckCircle2,
@@ -12,8 +13,10 @@ import {
   FileText,
   Image as ImageIcon,
   PanelRightOpen,
+  Plus,
 } from 'lucide-react';
 import type { TMessageContentParts } from 'librechat-data-provider';
+import { ChatContext } from '~/Providers';
 import {
   activeVisionSolutionAtom,
   downloadInlinePreview,
@@ -30,6 +33,12 @@ interface VisionSolutionCardsProps {
   conversationId?: string | null;
 }
 
+const ON_DEMAND_FORMATS: Array<{ key: 'pptx' | 'docx' | 'xlsx'; field: 'pptx_url' | 'docx_url' | 'xlsx_url'; label: string }> = [
+  { key: 'pptx', field: 'pptx_url', label: '生成 PPT' },
+  { key: 'docx', field: 'docx_url', label: '生成 Word' },
+  { key: 'xlsx', field: 'xlsx_url', label: '生成 Excel BOM' },
+];
+
 const VisionSolutionCardItem = memo(
   ({
     solution,
@@ -42,6 +51,9 @@ const VisionSolutionCardItem = memo(
   }) => {
     const isInline = solution.kind !== 'solution';
     const isSvg = solution.kind === 'svg';
+    const canPreview = isInline || Boolean(solution.html_url);
+    const chatContext = useContext(ChatContext);
+    const [requestedKeys, setRequestedKeys] = useState<string[]>([]);
 
     const localize = useLocalize();
     const PreviewIcon = { solution: FileText, svg: ImageIcon, html: Code2 }[solution.kind];
@@ -50,14 +62,32 @@ const VisionSolutionCardItem = memo(
     const timestamp = solution.generated_at ? ' · ' + solution.generated_at : '';
     const subtitle = isInline
       ? '支持右侧实时预览与本地下载'
-      : '支持右侧预览，可下载已生成的交付文件' + timestamp;
+      : (canPreview ? '支持右侧预览，可按需导出其他格式文件' : '已按需生成所选交付文件') + timestamp;
+
+    const missingExtras = useMemo(
+      () => (isInline ? [] : ON_DEMAND_FORMATS.filter((item) => !solution[item.field])),
+      [isInline, solution],
+    );
+
+    const handleRequestFormat = useCallback(
+      (fmt: 'pptx' | 'docx' | 'xlsx', label: string) => {
+        if (!chatContext?.ask || requestedKeys.includes(fmt)) {
+          return;
+        }
+        const prompt = `请基于上述已确认方案「${solution.title}」，仅补充导出 ${label.replace('生成 ', '')}（调用 render_and_export_solution 时 formats 仅传 ["${fmt}"]）。`;
+        if (chatContext.ask({ text: prompt }) !== false) {
+          setRequestedKeys((prev) => [...prev, fmt]);
+        }
+      },
+      [chatContext, requestedKeys, solution.title],
+    );
 
     return (
       <div
         className={cn(
-          'mt-3 rounded-xl border p-3.5 transition-colors',
+          'mt-3 rounded-xl border p-3.5 transition-all',
           isActive
-            ? 'border-link/60 bg-link/40'
+            ? 'border-blue-500/50 bg-blue-500/[0.06] ring-1 ring-blue-500/20 shadow-sm'
             : 'border-border-medium bg-surface-secondary/70 hover:border-border-heavy',
         )}
       >
@@ -82,19 +112,21 @@ const VisionSolutionCardItem = memo(
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onPreview(solution)}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-              isActive
-                ? 'bg-surface-inverted text-text-inverted hover:opacity-90'
-                : 'border-border-medium bg-surface-primary text-text-primary hover:bg-surface-hover border',
-            )}
-          >
-            <PanelRightOpen className="size-3.5" />
-            {isActive ? '正在右侧预览' : previewLabel}
-          </button>
+          {canPreview && (
+            <button
+              type="button"
+              onClick={() => onPreview(solution)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                isActive
+                  ? 'bg-surface-inverted text-text-inverted hover:opacity-90'
+                  : 'border-border-medium bg-surface-primary text-text-primary hover:bg-surface-hover border',
+              )}
+            >
+              <PanelRightOpen className="size-3.5" />
+              {isActive ? '正在右侧预览' : previewLabel}
+            </button>
+          )}
 
           {solution.exportWarning && (
             <span role="status" className="text-xs">
@@ -161,6 +193,39 @@ const VisionSolutionCardItem = memo(
             </>
           )}
         </div>
+
+        {!isInline && missingExtras.length > 0 && chatContext?.ask && (
+          <div className="border-border-light mt-2.5 flex flex-wrap items-center gap-1.5 border-t pt-2.5">
+            <span className="text-text-tertiary text-[11px]">按需补充导出：</span>
+            {missingExtras.map((item) => {
+              const sent = requestedKeys.includes(item.key);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={sent}
+                  onClick={() => handleRequestFormat(item.key, item.label)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                    sent
+                      ? 'border-border-light bg-surface-primary text-text-tertiary cursor-default'
+                      : 'border-border-medium bg-surface-primary text-text-secondary hover:border-link hover:text-link',
+                  )}
+                >
+                  <Plus className="size-3" />
+                  {sent ? `已请求${item.label}` : item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!isInline && (
+          <VisionSolutionFeedbackBar
+            solutionTitle={solution.title}
+            conversationId={solution.conversationId}
+          />
+        )}
       </div>
     );
   },
@@ -204,8 +269,9 @@ const VisionSolutionCards = memo(
 
       if (seenIdsRef.current === null) {
         seenIdsRef.current = new Set(solutions.map((item) => item.id));
-        if (liveTurn && solutions.length > 0) {
-          const latest = solutions[solutions.length - 1];
+        const previewable = solutions.filter((item) => item.kind !== 'solution' || Boolean(item.html_url));
+        if (liveTurn && previewable.length > 0) {
+          const latest = previewable[previewable.length - 1];
           if (!autoOpenedIds.has(latest.id)) {
             autoOpenedIds.add(latest.id);
             setActiveSolution(latest);
@@ -220,8 +286,11 @@ const VisionSolutionCards = memo(
         seenIdsRef.current.add(item.id);
       }
 
-      if (newlyArrived.length > 0 && liveTurn) {
-        const latest = newlyArrived[newlyArrived.length - 1];
+      const newlyPreviewable = newlyArrived.filter(
+        (item) => item.kind !== 'solution' || Boolean(item.html_url),
+      );
+      if (newlyPreviewable.length > 0 && liveTurn) {
+        const latest = newlyPreviewable[newlyPreviewable.length - 1];
         if (!autoOpenedIds.has(latest.id)) {
           autoOpenedIds.add(latest.id);
           setActiveSolution(latest);

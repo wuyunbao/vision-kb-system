@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
-  <!-- 2.5D 等轴测工业面阵相机示例元件（离线自包含矢量，供 svg_diagrams.py 拼装复用） -->
-  <polygon points="60,12 96,30 60,48 24,30" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2" />
-  <polygon points="24,30 60,48 60,82 24,64" fill="#93C5FD" stroke="#1D4ED8" stroke-width="2" />
-  <polygon points="96,30 60,48 60,82 96,64" fill="#60A5FA" stroke="#1D4ED8" stroke-width="2" />
-  <ellipse cx="60" cy="84" rx="16" ry="8" fill="#475569" stroke="#1E293B" stroke-width="2" />
-  <ellipse cx="60" cy="84" rx="9" ry="4.5" fill="#0EA5E9" />
-</svg>

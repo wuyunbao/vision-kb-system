@@ -4,9 +4,9 @@ from fractions import Fraction
 from math import hypot, isclose, pi
 from typing import Any
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, bindparam, text
 
-from brand_catalog import canonical_brand
+from brand_catalog import ALLOWED_BRANDS, canonical_brand
 from formulas import FormulaResult, calculate_formula
 from published_catalog import PUBLISHED_SQL
 from selection_rules import Record, ScopedExclusion, add_relation, rule_issue, scoped_links, applies_to
@@ -17,9 +17,8 @@ from selector import HardwareCandidate, HardwareQuery, _score_candidate, _to_can
 LIGHTS = {"暗场": {"striplight", "ringlight"}, "环形": {"ringlight"},
           "背光": {"backlight"}, "同轴": {"coaxiallight"}, "线光": {"linelight", "linescanlight"}}
 SQL = PUBLISHED_SQL + """
-SELECT p.*, c.family, s.spec, s.common_spec
+SELECT p.*, c.family
 FROM published p JOIN vision.v_catalog c USING(variant_id, product_id)
-JOIN vision.v_specs s USING(variant_id, product_id)
 ORDER BY p.variant_id
 """
 
@@ -67,7 +66,7 @@ def load_stock(engine: Engine) -> Stock:
     stock = Stock({}, {}, set(), {}, [])
     with engine.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
         conn.execute(text("SET TRANSACTION READ ONLY"))
-        for row in conn.execute(text(SQL)):
+        for row in conn.execute(text(SQL).bindparams(bindparam("allowed_brands", value=ALLOWED_BRANDS, expanding=True))):
             brand = canonical_brand(row.brand)
             if brand and row.category:
                 part = Part(replace(_to_candidate(row), brand=brand), row.family, row.category_id,

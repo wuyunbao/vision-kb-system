@@ -349,8 +349,8 @@ def build_pptx(payload: "SolutionPayload", generated_at: str, target: Path) -> l
         prs, payload, page,
         title="整体布局图（2.5D）" if payload.scene_spec and payload.scene_spec.physical_station_count else "多工位整体布局图（2.5D）",
         subtitle=f"{len(stations)} 组采集设备" if payload.scene_spec and payload.scene_spec.physical_station_count else f"{len(stations)} 个工位",
-        diagram_type="multi_station_overview",
-        params={"stations": stations},
+        diagram_type="multi_station_25d",
+        params={"payload": payload.model_dump()},
         warnings=warnings,
     )
     if _needs_shaft(payload):

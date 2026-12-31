@@ -119,11 +119,11 @@ test('renders login form', () => {
       setError={jest.fn()}
     />,
   );
-  expect(getByLabelText(/email/i)).toHaveClass('h-theme-auth-field');
+  expect(getByLabelText('用户名')).toHaveClass('h-theme-auth-field');
   expect(getByLabelText(/password/i)).toBeInTheDocument();
 });
 
-test('submits login form', async () => {
+test('submits login form with plain username or legacy email', async () => {
   const { getByLabelText } = render(
     <Login
       onSubmit={mockLogin}
@@ -132,15 +132,18 @@ test('submits login form', async () => {
       setError={jest.fn()}
     />,
   );
-  const emailInput = getByLabelText(/email/i);
+  const usernameInput = getByLabelText('用户名');
   const passwordInput = getByLabelText(/password/i);
   const submitButton = getByTestId(document.body, 'login-button');
 
-  await userEvent.type(emailInput, 'test@example.com');
+  await userEvent.type(usernameInput, 'engineer01');
   await userEvent.type(passwordInput, 'password');
   await userEvent.click(submitButton);
 
-  expect(mockLogin).toHaveBeenCalledWith({ email: 'test@example.com', password: 'password' });
+  expect(mockLogin).toHaveBeenCalledWith({
+    email: 'engineer01@visionkb.local',
+    password: 'password',
+  });
 });
 
 test('displays validation error messages', async () => {
@@ -152,14 +155,14 @@ test('displays validation error messages', async () => {
       setError={jest.fn()}
     />,
   );
-  const emailInput = getByLabelText(/email/i);
+  const usernameInput = getByLabelText('用户名');
   const passwordInput = getByLabelText(/password/i);
   const submitButton = getByTestId(document.body, 'login-button');
 
-  await userEvent.type(emailInput, 'test');
+  await userEvent.type(usernameInput, 'ab');
   await userEvent.type(passwordInput, 'pass');
   await userEvent.click(submitButton);
 
-  expect(getByText(/You must enter a valid email address/i)).toBeInTheDocument();
+  expect(getByText(/用户名至少 3 个字符/i)).toBeInTheDocument();
   expect(getByText(/Password must be at least 8 characters/i)).toBeInTheDocument();
 });

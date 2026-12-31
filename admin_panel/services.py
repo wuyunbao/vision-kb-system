@@ -20,6 +20,7 @@ STANDARD_CATEGORIES: tuple[str, ...] = (
     "读码识别",
     "3D轮廓/拆垛",
     "多工位复合方案",
+    "故障排查/知识问答",
     "未分类",
 )
 
@@ -74,30 +75,15 @@ def ensure_admin_schema(engine: Engine) -> None:
 
 
 def write_admin_op_log(
-    engine: Engine,
-    operator_email: str,
-    action: str,
-    target: str = "",
+    engine: Engine | Connection, operator_email: str, action: str, target: str = "",
     detail: dict[str, Any] | None = None,
 ) -> None:
-    """将管理员维护动作留痕至 PostgreSQL admin_operation_logs。"""
-    sql = text(
-        "INSERT INTO admin_operation_logs (operator_email, action, target, detail) "
-        "VALUES (:op, :action, :target, CAST(:detail AS jsonb))"
-    )
-    try:
+    """同库操作复用业务事务。其他操作写入失败须向调用者报告。"""
+    if isinstance(engine, Engine):
         with engine.begin() as conn:
-            conn.execute(
-                sql,
-                {
-                    "op": operator_email or "admin",
-                    "action": action,
-                    "target": target[:200],
-                    "detail": json.dumps(detail or {}, ensure_ascii=False, default=str),
-                },
-            )
-    except Exception:  # noqa: BLE001
-        pass
+            write_admin_op_log(conn, operator_email, action, target, detail)
+        return
+    record_action(engine, operator_email, action, target, detail or {})
 
 
 def current_admin(email: str, uri: str) -> bool:
@@ -236,32 +222,35 @@ def record_action(conn: Connection, operator: str, action: str, target: str, det
     field = ":data" if conn.dialect.name == "sqlite" else "CAST(:data AS jsonb)"
     conn.execute(text("INSERT INTO admin_operation_logs(operator_email,action,target,detail) "
                       "VALUES(:op,:action,:target," + field + ")"),
-                 dict(op=operator, action=action, target=target, data=json.dumps(detail, ensure_ascii=False)))
+                 dict(op=operator, action=action, target=target, data=json.dumps(detail, ensure_ascii=False, allow_nan=False, default=str)))
 
 
-def query_solutions(
-    engine: Engine,
-    category: str | None = None,
-    issue_category: str | None = None,
-    user_email: str | None = None,
-    keyword: str | None = None,
-    limit: int = 100,
-) -> list[dict[str, Any]]:
+def solution_filters(engine: Engine, category: str = "", issue_category: str = "", user_email: str = "",
+                     keyword: str = "", review_status: str = "") -> tuple[list[str], dict[str, Any]]:
     clauses = ["tool_name = 'render_and_export_solution'", history_filter(engine)]
-    params: dict[str, Any] = {"limit": max(1, min(limit, 300))}
-    if category:
-        clauses.append("solution_category = :category")
-        params["category"] = category
-    if issue_category:
-        clauses.append("issue_category = :issue_cat")
-        params["issue_cat"] = issue_category
+    params: dict[str, Any] = {}
+    for key, value in (("solution_category", category), ("issue_category", issue_category),
+                       ("review_status", review_status)):
+        if value:
+            clauses.append(key + " = :" + key)
+            params[key] = value
     if user_email:
-        clauses.append("COALESCE(user_email, '') ILIKE :uemail")
-        params["uemail"] = f"%{user_email}%"
+        clauses.append("instr(lower(user_email), lower(:email)) > 0" if engine.dialect.name == "sqlite" else "strpos(lower(user_email), lower(:email)) > 0")
+        params["email"] = user_email
     if keyword:
         clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"
+    return clauses, params
 
+
+def query_solutions(engine: Engine, category: str = "", issue_category: str = "", user_email: str = "",
+                    keyword: str = "", limit: int = 100, review_status: str = "",
+                    before_id: int | None = None) -> list[dict[str, Any]]:
+    clauses, params = solution_filters(engine, category, issue_category, user_email, keyword, review_status)
+    params["limit"] = max(1, min(limit, 301))
+    if before_id:
+        clauses.append("id < :cursor")
+        params["cursor"] = before_id
     sql = (
         "SELECT id, created_at, solution_category, user_email, question, solution_json, "
         "issue_category, review_note, review_status "
@@ -321,6 +310,7 @@ def query_audit_logs(
     engine: Engine,
     tool_name: str | None = None,
     review_status: str | None = None,
+    solution_category: str | None = None,
     keyword: str | None = None,
     limit: int = 150,
     *, solutions_only: bool = False,
@@ -336,6 +326,9 @@ def query_audit_logs(
     if review_status:
         clauses.append("review_status = :review_status")
         params["review_status"] = review_status
+    if solution_category:
+        clauses.append("solution_category = :solution_category")
+        params["solution_category"] = solution_category
     if keyword:
         clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"

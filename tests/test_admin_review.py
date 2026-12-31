@@ -22,7 +22,8 @@ WEIGHTS = dict(resolution=0.3, fps=0.25, compat=0.25, price=0.2)
 
 @pytest.fixture
 def web(audit: Engine, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setattr(api_server, "verify_librechat_jwt", lambda t: (t == "valid", "review@example.invalid"))
+    import admin_http
+    monkeypatch.setattr(admin_http, "verify_librechat_jwt", lambda t: (t == "valid", "review@example.invalid"))
     with audit.begin() as c:
         c.execute(text("CREATE TABLE admin_operation_logs(operator_email,action,target,detail)"))
         c.execute(text("CREATE TABLE selection_weights(weight_key,weight_value,updated_at)"))

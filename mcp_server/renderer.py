@@ -24,6 +24,7 @@ from scene_layout import (
     render_workflow_svg,
 )
 from templates.init_word_template import create_word_template
+from svg_simple_lightpath import render_simple_lightpath
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -65,6 +66,9 @@ def render_html(payload: SolutionPayload, generated_at: str) -> str:
         layout_25d_svg=render_25d_layout_svg(spec),
         topology_svg=render_hardware_topology_svg(spec),
         workflow_svg=render_workflow_svg(spec.workflow_steps),
+        simple_lightpath_svg=render_simple_lightpath(
+            {"working_distance_mm": payload.layout.working_distance_mm}, inline=True,
+        ),
     )
 
 
@@ -210,46 +214,79 @@ def render_pptx(payload: SolutionPayload, generated_at: str, target: Path) -> li
         raise PptxExportError("PPT 生成失败，请检查组件和模板") from exc
 
 
-def render_solution(payload: SolutionPayload) -> dict[str, Any]:
-    """一次生成 PPT（主交付）/ HTML / DOCX / XLSX 四个文件并返回下载信息。"""
+EXPORT_FORMATS: tuple[str, ...] = ("html", "docx", "xlsx", "pptx")
+FORMAT_LABELS: dict[str, str] = {"html": "HTML 预览", "docx": "Word", "xlsx": "Excel BOM", "pptx": "PPT"}
+
+
+def normalize_export_formats(formats: list[str] | tuple[str, ...] | None) -> tuple[str, ...]:
+    """校验并去重待导出的格式列表；未显式传参时默认保留全套格式兼容旧调用。"""
+    if formats is None:
+        return EXPORT_FORMATS
+    cleaned: list[str] = []
+    for raw in formats:
+        key = str(raw).strip().lower()
+        if key not in EXPORT_FORMATS:
+            raise ValueError(f"不支持的导出格式: {raw}（仅支持 html / docx / xlsx / pptx）")
+        if key not in cleaned:
+            cleaned.append(key)
+    if not cleaned:
+        raise ValueError("至少需要指定一种导出格式（html / docx / xlsx / pptx）")
+    return tuple(cleaned)
+
+
+def render_solution(
+    payload: SolutionPayload,
+    formats: list[str] | tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    """按需生成指定的方案文件（html / docx / xlsx / pptx）并返回下载信息。"""
+    selected = normalize_export_formats(formats)
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     export_dir = _export_dir()
     stem = f"{datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}-{_slugify(payload.title)}"
-    html_path = export_dir / f"{stem}.html"
-    docx_path = export_dir / f"{stem}.docx"
-    xlsx_path = export_dir / f"{stem}.xlsx"
-    pptx_path = export_dir / f"{stem}.pptx"
 
-    html = render_html(payload, generated_at)
-    html_path.write_text(html, encoding="utf-8")
-    render_docx(payload, generated_at, docx_path)
-    render_xlsx(payload, xlsx_path)
+    files: dict[str, str] = {}
+    urls: dict[str, str | None] = {"html_url": None, "docx_url": None, "xlsx_url": None, "pptx_url": None}
+
+    if "html" in selected:
+        html_path = export_dir / f"{stem}.html"
+        html_path.write_text(render_html(payload, generated_at), encoding="utf-8")
+        files["html"] = str(html_path)
+        urls["html_url"] = _public_url(html_path.name)
+    if "docx" in selected:
+        docx_path = export_dir / f"{stem}.docx"
+        render_docx(payload, generated_at, docx_path)
+        files["docx"] = str(docx_path)
+        urls["docx_url"] = _public_url(docx_path.name)
+    if "xlsx" in selected:
+        xlsx_path = export_dir / f"{stem}.xlsx"
+        render_xlsx(payload, xlsx_path)
+        files["xlsx"] = str(xlsx_path)
+        urls["xlsx_url"] = _public_url(xlsx_path.name)
+
     base_result: dict[str, Any] = {
         "title": payload.title,
         "generated_at": generated_at,
-        "html_url": _public_url(html_path.name),
-        "docx_url": _public_url(docx_path.name),
-        "xlsx_url": _public_url(xlsx_path.name),
-        "files": {
-            "html": str(html_path),
-            "docx": str(docx_path),
-            "xlsx": str(xlsx_path),
-        },
+        "requested_formats": list(selected),
+        **urls,
+        "files": files,
     }
-    try:
-        pptx_warnings = render_pptx(payload, generated_at, pptx_path)
-    except PptxExportError as exc:
-        return {
-            **base_result,
-            "status": "partial",
-            "message": f"HTML/Word/Excel 已生成，但 PPT 导出失败：{exc}",
-            "pptx_url": None,
-        }
+    pptx_warnings: list[str] = []
+    if "pptx" in selected:
+        pptx_path = export_dir / f"{stem}.pptx"
+        try:
+            pptx_warnings = render_pptx(payload, generated_at, pptx_path)
+        except PptxExportError as exc:
+            status = "partial" if files else "error"
+            prefix = "已生成其余请求格式，但 PPT 导出失败" if files else "PPT 导出失败"
+            return {**base_result, "status": status, "message": f"{prefix}：{exc}", "pptx_url": None}
+        files["pptx"] = str(pptx_path)
+        base_result["pptx_url"] = _public_url(pptx_path.name)
+
+    labels = " / ".join(FORMAT_LABELS[k] for k in selected)
     return {
         **base_result,
         "status": "ok",
-        "message": "方案已生成并导出（PPT 主交付，同步提供右侧 HTML 预览与 Word/Excel 下载）",
-        "pptx_url": _public_url(pptx_path.name),
+        "message": f"方案已按需生成（{labels}）",
         "pptx_warnings": pptx_warnings,
-        "files": {**base_result["files"], "pptx": str(pptx_path)},
+        "files": files,
     }

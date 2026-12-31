@@ -72,6 +72,13 @@ export function normalizeExportUrl(rawUrl?: string): string {
   }
 }
 
+function checkedExport(value: unknown, suffix: string): string {
+  if (typeof value !== 'string' || !exportPath(value.trim()).endsWith(suffix)) {
+    return '';
+  }
+  return normalizeExportUrl(value);
+}
+
 function stableHash(input: string): string {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -147,7 +154,7 @@ function extractHtmlTitle(htmlCode: string): string {
   return 'HTML 页面预览';
 }
 
-function parseToolOutput(rawOutput: unknown): Record<string, unknown> | null {
+export function parseToolOutput(rawOutput: unknown): Record<string, unknown> | null {
   if (!rawOutput) {
     return null;
   }
@@ -292,11 +299,15 @@ export function extractVisionSolutions(
     if (!data || (data.status !== 'ok' && data.status !== 'partial')) {
       continue;
     }
-    const htmlUrl = normalizeExportUrl(typeof data.html_url === 'string' ? data.html_url : '');
-    if (!exportPath(htmlUrl).endsWith('.html') || seenUrls.has(htmlUrl)) {
+    const htmlUrl = checkedExport(data.html_url, '.html');
+    const docxUrl = checkedExport(data.docx_url, '.docx');
+    const pptxUrl = checkedExport(data.pptx_url, '.pptx');
+    const xlsxUrl = checkedExport(data.xlsx_url, '.xlsx');
+    const primaryKey = htmlUrl || pptxUrl || docxUrl || xlsxUrl;
+    if (!primaryKey || seenUrls.has(primaryKey)) {
       continue;
     }
-    seenUrls.add(htmlUrl);
+    seenUrls.add(primaryKey);
 
     const nestedSolution =
       data.solution && typeof data.solution === 'object'
@@ -309,15 +320,15 @@ export function extractVisionSolutions(
 
     // 同条消息内若模型重复导出同名方案，仅保留最新一份，避免出现重复双卡片
     latestSolutionByTitle.set(rawTitle, {
-      id: toolCall?.id || htmlUrl,
+      id: toolCall?.id || primaryKey,
       kind: 'solution',
       title: rawTitle,
       generated_at: typeof data.generated_at === 'string' ? data.generated_at : undefined,
-      html_url: htmlUrl,
-      docx_url: normalizeExportUrl(typeof data.docx_url === 'string' ? data.docx_url : ''),
-      pptx_url: normalizeExportUrl(typeof data.pptx_url === 'string' ? data.pptx_url : ''),
+      html_url: htmlUrl || undefined,
+      docx_url: docxUrl || undefined,
+      pptx_url: pptxUrl || undefined,
       exportWarning: data.status === 'partial' ? String(data.message ?? 'PPT 生成失败') : undefined,
-      xlsx_url: normalizeExportUrl(typeof data.xlsx_url === 'string' ? data.xlsx_url : ''),
+      xlsx_url: xlsxUrl || undefined,
       conversationId: conversationId ?? null,
     });
   }

@@ -1,0 +1,73 @@
+.search-row { display: flex; gap: 12rpx; margin-top: 18rpx; }
+.search-btn {
+  padding: 0 26rpx;
+  display: flex;
+  align-items: center;
+  background: #1d4ed8;
+  color: #ffffff;
+  border-radius: 12rpx;
+  font-size: 26rpx;
+}
+.chip-bar { white-space: nowrap; margin-top: 16rpx; }
+.chip {
+  display: inline-block;
+  padding: 10rpx 22rpx;
+  margin-right: 12rpx;
+  border-radius: 999rpx;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 24rpx;
+  border: 1rpx solid #e2e8f0;
+}
+.chip-active { background: #1d4ed8; color: #ffffff; border-color: #1d4ed8; }
+
+.sol-card { border-left: 6rpx solid #2563eb; }
+.sol-title { font-size: 29rpx; font-weight: 700; color: #0f172a; }
+.sol-badges { margin-top: 12rpx; display: flex; gap: 8rpx; }
+
+.detail-title { font-size: 32rpx; font-weight: 700; color: #1e3a8a; }
+.bullet { font-size: 26rpx; color: #334155; margin: 6rpx 0; }
+
+.table-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #eef2f7;
+  font-size: 24rpx;
+  gap: 10rpx;
+}
+.table-head { color: #64748b; font-weight: 600; }
+.col-code { width: 76rpx; color: #1d4ed8; font-weight: 600; flex-shrink: 0; }
+.col-name { flex: 1; min-width: 0; color: #0f172a; }
+.col-val { width: 190rpx; text-align: right; color: #166534; font-weight: 600; flex-shrink: 0; }
+
+.hw-item, .bom-item { padding: 14rpx 0; border-bottom: 1rpx solid #eef2f7; }
+.hw-item:last-child, .bom-item:last-child { border-bottom: none; }
+.hw-model { font-size: 26rpx; font-weight: 600; color: #0f172a; }
+
+.kv { display: flex; justify-content: space-between; padding: 8rpx 0; font-size: 26rpx; }
+.kv-k { color: #64748b; }
+
+.step { display: flex; align-items: center; gap: 14rpx; padding: 8rpx 0; font-size: 26rpx; color: #334155; }
+.step-no {
+  width: 38rpx;
+  height: 38rpx;
+  line-height: 38rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 22rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #eef2f7;
+  font-size: 26rpx;
+}
+.file-row:last-child { border-bottom: none; }
+.link-btn { color: #1d4ed8; font-size: 25rpx; font-weight: 600; }

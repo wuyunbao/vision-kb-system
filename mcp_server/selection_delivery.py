@@ -379,7 +379,7 @@ def prepare(plan: Plan, engine: Engine | None, evaluate: bool = False, *, email:
     return response, payload
 
 
-def export_selected(engine: Engine | None, email: str, ref: str) -> Reply:
+def export_selected(engine: Engine | None, email: str, ref: str, formats: list[str] | None = None) -> Reply:
     if not email or engine is None:
         return dict(status="rejected", message="请使用已验证身份和可用审计库")
     from native_review import branch_keys
@@ -393,7 +393,17 @@ def export_selected(engine: Engine | None, email: str, ref: str) -> Reply:
     result, payload = prepare(Plan.model_validate(row[0]), engine, email=email)
     if not payload or result.get("selection_ref") != ref:
         return dict(status="rejected", message="规格或选型依据已变化，请重新选型")
-    exported = render_solution(payload)
+    from compat_guard import apply_compatibility_notes, block_message, evaluate_payload_compatibility
+    from compatibility import CompatibilitySourceError
+    try:
+        compat = evaluate_payload_compatibility(payload, engine=engine)
+    except CompatibilitySourceError:
+        return dict(status="error", message="兼容规则不可用，请核对配置")
+    if not compat.allow_selection:
+        return dict(status="rejected", message=block_message(compat), compatibility=compat.to_dict())
+    apply_compatibility_notes(payload, compat)
+    exported = render_solution(payload) if formats is None else render_solution(payload, formats=formats)
+    exported["compatibility"] = compat.to_dict()
     exported.pop("files", None)
     exported["solution"] = payload.model_dump() | {"selection_ref":ref}
     return exported

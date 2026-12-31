@@ -1,0 +1,148 @@
+page {
+  background-color: #f4f6f9;
+  color: #102a43;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+.container { padding: 24rpx; box-sizing: border-box; }
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(16, 42, 67, 0.05);
+}
+.section-title { font-size: 30rpx; font-weight: 600; color: #102a43; margin-bottom: 16rpx; }
+.muted { color: #64748b; font-size: 24rpx; }
+.field-label { font-size: 25rpx; color: #334e68; font-weight: 500; margin: 14rpx 0 8rpx; display: block; }
+.input-box {
+  background: #f8fafc;
+  border: 1rpx solid #cbd5e1;
+  border-radius: 12rpx;
+  padding: 16rpx 20rpx;
+  font-size: 26rpx;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.chip {
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 24rpx;
+}
+.chip-active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+.btn-primary {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-radius: 14rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-top: 20rpx;
+}
+.btn-outline {
+  background: #ffffff;
+  color: #1d4ed8;
+  border: 1rpx solid #93c5fd;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+  margin-top: 14rpx;
+}
+.badge {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.warn-box {
+  background: #fffbeb;
+  border: 1rpx solid #fcd34d;
+  border-radius: 12rpx;
+  padding: 16rpx;
+  color: #92400e;
+  font-size: 24rpx;
+  margin-top: 14rpx;
+}
+
+page {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 28rpx;
+  line-height: 1.55;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.page { padding: 24rpx; box-sizing: border-box; }
+.card {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 18rpx;
+  box-shadow: 0 2rpx 10rpx rgba(15, 23, 42, 0.05);
+}
+.card-title { font-size: 30rpx; font-weight: 700; color: #1e3a8a; margin-bottom: 12rpx; }
+.muted { color: #64748b; font-size: 24rpx; }
+.tiny { color: #94a3b8; font-size: 22rpx; }
+.row { display: flex; align-items: center; gap: 12rpx; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
+.grow { flex: 1; min-width: 0; }
+.tag {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  background: #e0ecff;
+  color: #1d4ed8;
+}
+.tag-warn { background: #fef3c7; color: #92400e; }
+.tag-error { background: #fee2e2; color: #991b1b; }
+.tag-ok { background: #dcfce7; color: #166534; }
+.field { margin-bottom: 18rpx; }
+.field-label { font-size: 25rpx; color: #334155; font-weight: 600; margin-bottom: 8rpx; }
+.input, .picker-box, .textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #f8fafc;
+  border: 1rpx solid #cbd5e1;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  font-size: 27rpx;
+}
+.picker-box { display: flex; justify-content: space-between; align-items: center; color: #0f172a; }
+.picker-arrow { color: #94a3b8; font-size: 24rpx; }
+.textarea { min-height: 120rpx; }
+.error-text { color: #b42318; font-size: 23rpx; margin-top: 6rpx; }
+.btn-primary {
+  background: linear-gradient(90deg, #1d4ed8, #2563eb);
+  color: #ffffff;
+  border-radius: 14rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  padding: 22rpx 0;
+  text-align: center;
+}
+.btn-primary[disabled] { opacity: 0.6; }
+.btn-ghost {
+  background: #ffffff;
+  color: #1d4ed8;
+  border: 1rpx solid #93c5fd;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+  padding: 16rpx 0;
+  text-align: center;
+}
+.empty { text-align: center; color: #94a3b8; padding: 60rpx 20rpx; font-size: 26rpx; }
+.divider { height: 1rpx; background: #e2e8f0; margin: 18rpx 0; }
+.notice {
+  background: #eff6ff;
+  border-left: 6rpx solid #2563eb;
+  padding: 16rpx 20rpx;
+  border-radius: 8rpx;
+  color: #1e3a8a;
+  font-size: 24rpx;
+  margin-bottom: 18rpx;
+}
+.notice-warn { background: #fffbeb; border-left-color: #d97706; color: #92400e; }

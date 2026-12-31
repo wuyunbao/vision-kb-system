@@ -3,7 +3,9 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  BadgeDollarSign,
   Clock,
+  Cpu,
   Database,
   FileCheck2,
   FolderKanban,
@@ -23,16 +25,20 @@ import { cn } from '~/utils';
 import { adminFetch, type OverviewMetrics } from './admin/api';
 import { ConfigTab } from './admin/ConfigTab';
 import { FeedbackTab } from './admin/FeedbackTab';
+import { HardwareCatalogTab } from './admin/HardwareCatalogTab';
 import { KnowledgeBaseTab } from './admin/KnowledgeBaseTab';
 import { LogsTab } from './admin/LogsTab';
+import { PricingTab } from './admin/PricingTab';
 import { SolutionsTab } from './admin/SolutionsTab';
 import { KpiStatCard, ToastBanner } from './admin/ui';
 import { UsersTab } from './admin/UsersTab';
 
-type AdminTabId = 'solutions' | 'kb' | 'users' | 'feedback' | 'config' | 'logs';
+type AdminTabId = 'solutions' | 'catalog' | 'pricing' | 'kb' | 'users' | 'feedback' | 'config' | 'logs';
 
 const NAV_TABS: Array<{ id: AdminTabId; label: string; Icon: typeof FolderKanban }> = [
   { id: 'solutions', label: '方案管理', Icon: FolderKanban },
+  { id: 'catalog', label: '硬件参数库', Icon: Cpu },
+  { id: 'pricing', label: '报价权限', Icon: BadgeDollarSign },
   { id: 'kb', label: '知识库', Icon: Database },
   { id: 'users', label: '用户权限', Icon: Users },
   { id: 'feedback', label: '复核反哺', Icon: UploadCloud },
@@ -214,6 +220,12 @@ function AdminWorkspace() {
           <div key={`${activeTab}-${refreshTick}`}>
             {activeTab === 'solutions' && (
               <SolutionsTab token={token} onNotify={notify} onMutated={loadOverview} />
+            )}
+            {activeTab === 'catalog' && (
+              <HardwareCatalogTab token={token} onNotify={notify} />
+            )}
+            {activeTab === 'pricing' && (
+              <PricingTab token={token} onNotify={notify} onMutated={loadOverview} />
             )}
             {activeTab === 'kb' && (
               <KnowledgeBaseTab token={token} onNotify={notify} onMutated={loadOverview} />

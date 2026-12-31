@@ -1,0 +1,17 @@
+-- 由有权核查审计记录的人员执行。psql -v audit_id=指定导出审计编号 -f deploy/phase1_trace.psql
+\set ON_ERROR_STOP on
+BEGIN READ ONLY;
+WITH target AS (
+ SELECT id,user_email,tool_args#>>'{_trace,conversation}' AS conv,
+        tool_args#>>'{_trace,message}' AS msg
+ FROM public.audit_logs
+ WHERE id=:'audit_id'::bigint AND tool_name='render_and_export_solution' AND user_email<>''
+)
+SELECT a.id,a.created_at,a.tool_name,a.tool_result->>'status' AS status,
+       a.missing_fields,g.generation_id,g.state
+ FROM target t JOIN public.audit_logs a ON a.user_email=t.user_email AND
+ (a.id=t.id OR (a.tool_args ? '_trace' AND a.tool_args#>>'{_trace,conversation}'=t.conv
+                AND a.tool_args#>>'{_trace,message}'=t.msg))
+ LEFT JOIN vision.generation_record g ON g.generation_id='mcp-'||a.id AND g.actor_ref=t.user_email
+ ORDER BY a.id;
+COMMIT;

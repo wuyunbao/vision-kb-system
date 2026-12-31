@@ -94,18 +94,16 @@ def _render_users_tab(engine: Engine, operator_email: str) -> None:
 
     col_add, col_role = st.columns(2)
     with col_add:
-        st.subheader("新增用户")
+        st.subheader("新增固定用户名账号")
         with st.form("create_user_form"):
-            email = st.text_input("邮箱 *")
-            name = st.text_input("姓名 *")
-            username = st.text_input("用户名（留空默认取邮箱前缀）")
+            username = st.text_input("固定登录用户名（3~32 位字母/数字/下划线）*")
             password = st.text_input("初始密码（至少 8 位）*", type="password")
             role = st.selectbox("角色", list(ALLOWED_ROLES))
             submitted = st.form_submit_button("创建用户", type="primary")
-        if submitted and librechat_url:
-            ok, msg = create_user_via_librechat(librechat_url, mongo_uri, email, name, username, password, role)
+        if submitted:
+            ok, msg = create_user_via_librechat(librechat_url, mongo_uri, "", "", username, password, role)
             if ok:
-                write_admin_op_log(engine, operator_email, "create_user", email.strip(), {"role": role})
+                write_admin_op_log(engine, operator_email, "create_user", username.strip(), {"role": role})
                 st.success(msg)
                 st.rerun()
             else:
@@ -113,15 +111,18 @@ def _render_users_tab(engine: Engine, operator_email: str) -> None:
 
     with col_role:
         st.subheader("调整用户角色")
-        emails = [r["邮箱"] for r in rows if r.get("邮箱")]
-        if emails:
-            target_email = st.selectbox("选择用户邮箱", emails, key="role_email")
-            cur_role = next((r["角色"] for r in rows if r["邮箱"] == target_email), "USER")
+        accounts = [r.get("内部标识") or r.get("用户名") for r in rows if (r.get("内部标识") or r.get("用户名"))]
+        if accounts:
+            target_account = st.selectbox("选择用户账号", accounts, key="role_email")
+            cur_role = next(
+                (r["角色"] for r in rows if (r.get("内部标识") or r.get("用户名")) == target_account),
+                "USER",
+            )
             new_role = st.selectbox("目标角色", list(ALLOWED_ROLES), index=list(ALLOWED_ROLES).index(cur_role) if cur_role in ALLOWED_ROLES else 0)
             if st.button("保存角色变更"):
-                ok, msg = update_user_role(mongo_uri, target_email, new_role)
+                ok, msg = update_user_role(mongo_uri, str(target_account), new_role)
                 if ok:
-                    write_admin_op_log(engine, operator_email, "update_user_role", target_email, {"role": new_role})
+                    write_admin_op_log(engine, operator_email, "update_user_role", str(target_account), {"role": new_role})
                     st.success(msg)
                     st.rerun()
                 else:

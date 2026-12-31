@@ -83,6 +83,13 @@ def _apply(conn: Connection, req: Decision, old: Snapshot, operator: str, auth: 
             raise Conflict
     if req.action == "approve":
         result["published"] = publish(conn, change, old, auth, operator)
+        if change.kind == "weights":
+            previous = json.loads(old.current)
+            result["changes"] = {k: {"before": previous[k], "after": value}
+                                 for k, value in change.weights.items() if value != previous[k]}
+        if change.kind in ("prompt", "skill"):
+            result["before_digest"] = digest(old.current)
+            result["after_digest"] = digest(proposed)
     record_action(conn, operator, "review_" + req.action, change.target, result)
     if ticket:
         return dict(result, ticket=ticket, current=old.current, proposed=proposed, impact=old.impact,

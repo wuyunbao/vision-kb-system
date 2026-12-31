@@ -15,6 +15,7 @@ import useChipPacking from '~/hooks/Input/useChipPacking';
 import { useBadgeRowContext } from '~/Providers';
 import TokenUsage from '../TokenUsage';
 import VisionParamModal from '~/components/VisionParamModal/VisionParamModal';
+import VisionCategorySelector from '~/components/VisionParamModal/VisionCategorySelector';
 import { useLocalize } from '~/hooks';
 import Thinking from './Thinking';
 import Palette from '../Palette';
@@ -421,6 +422,7 @@ function Bar({
           />
         </span>
         {!disabled && <VisionParamModal />}
+        {!disabled && <VisionCategorySelector />}
         {/* A box rather than `contents` so it has something to move: the split
             only puts chips here when they all fit on this line, so wrapping as
             one unit and wrapping as siblings come to the same layout. */}

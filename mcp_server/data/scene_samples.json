@@ -1,0 +1,316 @@
+{
+  "version": "mock-2026.12",
+  "note": "多场景 Mock 方案（仅用于图示渲染 / 小程序联调，不代表真实选型结果；品牌与型号仅作占位示例，上线前以参数库为准）。",
+  "samples": [
+    {
+      "id": "single_station_scratch",
+      "name": "单工位 · 金属外壳划痕检测",
+      "description": "面阵相机 + FA 镜头 + 环形明场，龙门顶置单工位，适合 2D 表面缺陷检测",
+      "tags": ["2d", "single_station", "detection"],
+      "payload": {
+        "title": "金属电源外壳表面划痕检测方案",
+        "summary": "单工位龙门顶置成像，环形明场突出表面划痕与压伤，FOV 120×90 mm、最小缺陷 0.15 mm。",
+        "layout": {
+          "fov_mm": 120,
+          "working_distance_mm": 300,
+          "min_defect_mm": 0.15,
+          "oversampling_factor": 3,
+          "lighting_method": "环形明场",
+          "notes": "工件静止或步进到位触发拍照"
+        },
+        "selected_hardware": [
+          {"category": "工业相机", "brand": "海康威视/hikvision", "model": "MV-CA050-12GM", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "FA 25mm 示例镜头", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "光源", "brand": "奥普特/OPT", "model": "环形明场光源 示例", "reason": "示例占位", "price_tier": "经济"}
+        ],
+        "scene_spec": {
+          "title": "金属电源外壳表面划痕检测方案",
+          "stations": [
+            {
+              "name": "工位1：外壳表面划痕检测",
+              "camera_type": "area_2d",
+              "camera_label": "海康威视/hikvision MV-CA050-12GM",
+              "lens_type": "fa",
+              "lens_label": "长步道/CHIOPT FA 25mm",
+              "lighting": "brightfield_ring",
+              "light_label": "奥普特/OPT 环形明场",
+              "mount": "overhead_gantry",
+              "workpiece": "flat_plate",
+              "workpiece_label": "金属外壳",
+              "wd_mm": 300,
+              "fov_text": "120×90 mm",
+              "interface": "GigE"
+            }
+          ],
+          "controller_label": "光源控制器（待确认/未收录）",
+          "workflow_steps": ["上料到位", "环形光频闪采图", "畸变校正与ROI分割", "划痕/压伤检测", "公差良率判定", "PLC剔除与追溯"]
+        }
+      }
+    },
+    {
+      "id": "dual_station_brake_disc",
+      "name": "双工位 · 刹车盘端面+圆周复合检测",
+      "description": "工位1 背光+远心测端面孔位，工位2 旋转轴+线阵线扫测圆周划痕",
+      "tags": ["2d", "linescan", "multi_station", "rotary"],
+      "payload": {
+        "title": "刹车盘端面与圆周双工位复合视觉检测方案",
+        "summary": "端面工位采用平行背光+双远心镜头测量孔位与轮廓，圆周工位采用旋转轴+线阵相机完成 360° 展开线扫。",
+        "layout": {
+          "fov_mm": 29.3,
+          "working_distance_mm": 65,
+          "min_defect_mm": 0.05,
+          "oversampling_factor": 3,
+          "lighting_method": "平行背光 + 线光源",
+          "notes": "双工位由同一 PLC 节拍触发，旋转轴编码器同步行触发"
+        },
+        "selected_hardware": [
+          {"category": "工业相机", "brand": "巴斯勒/Basler", "model": "a2A2440-98g5m", "reason": "示例占位", "price_tier": "高端"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "双远心镜头 示例", "reason": "示例占位", "price_tier": "高端"},
+          {"category": "光源", "brand": "奥普特/OPT", "model": "平行背光 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业相机", "brand": "海康威视/hikvision", "model": "MV-CL041 线阵示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "线扫镜头 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "光源", "brand": "纬朗/VLight", "model": "高亮线光源 示例", "reason": "示例占位", "price_tier": "主流"}
+        ],
+        "scene_spec": {
+          "title": "刹车盘端面与圆周双工位复合视觉检测方案",
+          "stations": [
+            {
+              "name": "工位1：端面定位与孔位测量",
+              "camera_type": "area_2d",
+              "camera_label": "巴斯勒/Basler a2A2440-98g5m",
+              "lens_type": "telecentric",
+              "lens_label": "长步道/CHIOPT 双远心",
+              "lighting": "backlight",
+              "light_label": "平行背光",
+              "mount": "overhead_gantry",
+              "workpiece": "disc_ring",
+              "workpiece_label": "刹车盘",
+              "wd_mm": 65,
+              "fov_text": "29.3×22.0 mm",
+              "interface": "5GigE"
+            },
+            {
+              "name": "工位2：圆周划痕旋转线扫",
+              "camera_type": "linescan",
+              "camera_label": "海康威视/hikvision MV-CL041",
+              "lens_type": "linescan",
+              "lens_label": "长步道/CHIOPT 线扫镜头",
+              "lighting": "line_light",
+              "light_label": "纬朗/VLight 高亮线光源",
+              "mount": "rotary_axis",
+              "workpiece": "cylinder_shaft",
+              "workpiece_label": "刹车盘外圆",
+              "wd_mm": 180,
+              "fov_text": "圆周展开 200 mm",
+              "interface": "10GigE"
+            }
+          ],
+          "workflow_steps": ["上料到位", "双工位同步采图", "畸变与ROI预处理", "亚像素测量+划痕检测", "公差良率判定", "PLC剔除与存档"]
+        }
+      }
+    },
+    {
+      "id": "pallet_depalletizing_3d",
+      "name": "3D 拆垛 · 纸箱托盘结构光定位",
+      "description": "结构光 3D 相机 + 机械臂眼在手外，大视野识别纸箱垛型与抓取位姿",
+      "tags": ["3d", "depalletizing", "robot"],
+      "payload": {
+        "title": "纸箱托盘拆垛 3D 结构光定位方案",
+        "summary": "机械臂眼在手外安装结构光 3D 相机，一次成像获取托盘垛型点云，输出纸箱抓取位姿。",
+        "layout": {
+          "fov_mm": 2000,
+          "working_distance_mm": 2050,
+          "min_defect_mm": 20,
+          "lighting_method": "3D 结构光",
+          "notes": "大视野 3D 定位，需现场标定手眼关系"
+        },
+        "selected_hardware": [
+          {"category": "3D 相机", "brand": "梅卡曼德/MechMind", "model": "结构光 3D 相机 示例", "reason": "示例占位", "price_tier": "高端"},
+          {"category": "工控机", "brand": "参数库未收录", "model": "参数库未收录", "reason": "未收录品类", "price_tier": "参数库未收录"}
+        ],
+        "scene_spec": {
+          "title": "纸箱托盘拆垛 3D 结构光定位方案",
+          "stations": [
+            {
+              "name": "工位1：托盘垛型 3D 定位",
+              "camera_type": "structured_3d",
+              "camera_label": "梅卡曼德/MechMind 结构光 3D 相机",
+              "lens_type": "none",
+              "lens_label": "",
+              "lighting": "structured_3d",
+              "light_label": "相机自带结构光投影",
+              "mount": "eye_to_hand_robot",
+              "workpiece": "box_pallet",
+              "workpiece_label": "纸箱托盘垛",
+              "wd_mm": 2050,
+              "fov_text": "2000×1500 mm",
+              "interface": "GigE"
+            }
+          ],
+          "controller_label": "无需外置光源控制器",
+          "downstream_label": "机械臂 / 抓取规划",
+          "workflow_steps": ["托盘到位", "3D 结构光投影采图", "点云滤波与平面拟合", "纸箱分割与位姿估计", "抓取顺序规划", "机械臂抓取与垛型更新"]
+        }
+      }
+    },
+    {
+      "id": "shaft_rotary_linescan",
+      "name": "轴棒旋转线扫 · 圆柱外圆全检",
+      "description": "旋转轴卡盘带动轴棒旋转，线阵相机 + 线光源同步线扫，展开外圆表面",
+      "tags": ["linescan", "rotary", "cylinder"],
+      "payload": {
+        "title": "轴棒外圆表面旋转线扫检测方案",
+        "summary": "旋转轴带动轴棒匀速转动，编码器同步线阵相机行触发，线光源掠射照明突出划痕与磕碰。",
+        "layout": {
+          "fov_mm": 80,
+          "working_distance_mm": 180,
+          "min_defect_mm": 0.05,
+          "lighting_method": "线光源",
+          "notes": "旋转线速度与行频严格同步，展开后按圆周拼接"
+        },
+        "selected_hardware": [
+          {"category": "工业相机", "brand": "海康威视/hikvision", "model": "MV-CL041 线阵示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "线扫镜头 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "光源", "brand": "纬朗/VLight", "model": "高亮线光源 示例", "reason": "示例占位", "price_tier": "主流"}
+        ],
+        "scene_spec": {
+          "title": "轴棒外圆表面旋转线扫检测方案",
+          "stations": [
+            {
+              "name": "工位1：轴棒旋转线扫",
+              "camera_type": "linescan",
+              "camera_label": "海康威视/hikvision MV-CL041",
+              "lens_type": "linescan",
+              "lens_label": "长步道/CHIOPT 线扫镜头",
+              "lighting": "line_light",
+              "light_label": "纬朗/VLight 高亮线光源",
+              "mount": "rotary_axis",
+              "workpiece": "cylinder_shaft",
+              "workpiece_label": "金属轴棒",
+              "wd_mm": 180,
+              "fov_text": "轴长 300 mm 展开",
+              "interface": "10GigE"
+            }
+          ],
+          "workflow_steps": ["轴棒上料夹紧", "旋转轴启动并同步编码器", "线阵相机+线光源线扫", "圆柱展开与拼接", "划痕/尺寸检测", "下料分选"]
+        }
+      }
+    },
+    {
+      "id": "film_web_linescan",
+      "name": "薄膜卷材 · 连续幅面线扫",
+      "description": "薄膜/卷材连续运动，线阵相机 + 线光源高速线扫，检测晶点、划伤与涂布缺陷",
+      "tags": ["linescan", "web", "continuous"],
+      "payload": {
+        "title": "薄膜卷材表面缺陷连续线扫检测方案",
+        "summary": "卷材连续运行，线阵相机配合高亮线光源逐行扫描，覆盖幅宽 600 mm、最小缺陷 0.1 mm。",
+        "layout": {
+          "fov_mm": 600,
+          "working_distance_mm": 500,
+          "min_defect_mm": 0.1,
+          "lighting_method": "线光源",
+          "notes": "需与产线编码器同步行频，幅宽方向可多相机拼接"
+        },
+        "selected_hardware": [
+          {"category": "工业相机", "brand": "海康威视/hikvision", "model": "线阵相机 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "线扫镜头 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "光源", "brand": "奥普特/OPT", "model": "线光源 示例", "reason": "示例占位", "price_tier": "主流"}
+        ],
+        "scene_spec": {
+          "title": "薄膜卷材表面缺陷连续线扫检测方案",
+          "stations": [
+            {
+              "name": "工位1：卷材幅面线扫",
+              "camera_type": "linescan",
+              "camera_label": "海康威视/hikvision 线阵相机",
+              "lens_type": "linescan",
+              "lens_label": "长步道/CHIOPT 线扫镜头",
+              "lighting": "line_light",
+              "light_label": "奥普特/OPT 线光源",
+              "mount": "overhead_gantry",
+              "workpiece": "film_web",
+              "workpiece_label": "薄膜卷材",
+              "wd_mm": 500,
+              "fov_text": "幅宽 600 mm",
+              "interface": "10GigE"
+            }
+          ],
+          "workflow_steps": ["卷材运行与编码器同步", "线阵相机连续线扫", "行拼接与缺陷分割", "缺陷分类与坐标记录", "报警/标记与追溯"]
+        }
+      }
+    },
+    {
+      "id": "multi_camera_box",
+      "name": "三工位 · 箱体顶面与侧面多相机检测",
+      "description": "顶置龙门 + 两侧向安装共 3 台面阵相机，覆盖箱体顶面、左侧面、右侧面外观",
+      "tags": ["2d", "multi_station", "multi_camera"],
+      "payload": {
+        "title": "箱体多面外观三工位视觉检测方案",
+        "summary": "3 台面阵相机分别从顶置与两侧向成像，覆盖箱体顶面与两侧面外观缺陷，统一由视觉主机汇总判定。",
+        "layout": {
+          "fov_mm": 200,
+          "working_distance_mm": 400,
+          "min_defect_mm": 0.3,
+          "lighting_method": "环形明场 + 同轴 + 暗场",
+          "notes": "三相机分时或同步触发，需现场标定各面坐标关系"
+        },
+        "selected_hardware": [
+          {"category": "工业相机", "brand": "海康威视/hikvision", "model": "面阵相机 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "工业镜头", "brand": "长步道/CHIOPT", "model": "FA 镜头 示例", "reason": "示例占位", "price_tier": "主流"},
+          {"category": "光源", "brand": "奥普特/OPT", "model": "环形/同轴/暗场光源 示例", "reason": "示例占位", "price_tier": "主流"}
+        ],
+        "scene_spec": {
+          "title": "箱体多面外观三工位视觉检测方案",
+          "stations": [
+            {
+              "name": "工位1：箱体顶面外观",
+              "camera_type": "area_2d",
+              "camera_label": "海康威视/hikvision 面阵相机",
+              "lens_type": "fa",
+              "lens_label": "长步道/CHIOPT FA 镜头",
+              "lighting": "brightfield_ring",
+              "light_label": "环形明场",
+              "mount": "overhead_gantry",
+              "workpiece": "flat_plate",
+              "workpiece_label": "箱体顶面",
+              "wd_mm": 400,
+              "fov_text": "200×150 mm",
+              "interface": "GigE"
+            },
+            {
+              "name": "工位2：箱体左侧面",
+              "camera_type": "area_2d",
+              "camera_label": "海康威视/hikvision 面阵相机",
+              "lens_type": "fa",
+              "lens_label": "长步道/CHIOPT FA 镜头",
+              "lighting": "coaxial",
+              "light_label": "同轴光",
+              "mount": "side_angle",
+              "workpiece": "flat_plate",
+              "workpiece_label": "箱体左侧面",
+              "wd_mm": 400,
+              "fov_text": "200×150 mm",
+              "interface": "GigE"
+            },
+            {
+              "name": "工位3：箱体右侧面",
+              "camera_type": "area_2d",
+              "camera_label": "海康威视/hikvision 面阵相机",
+              "lens_type": "fa",
+              "lens_label": "长步道/CHIOPT FA 镜头",
+              "lighting": "darkfield_strip",
+              "light_label": "低角度暗场",
+              "mount": "side_angle",
+              "workpiece": "flat_plate",
+              "workpiece_label": "箱体右侧面",
+              "wd_mm": 400,
+              "fov_text": "200×150 mm",
+              "interface": "GigE"
+            }
+          ],
+          "workflow_steps": ["箱体到位", "三面同步触发采图", "各面预处理与缺陷分割", "缺陷分类与坐标映射", "综合判定", "PLC分选与追溯"]
+        }
+      }
+    }
+  ]
+}

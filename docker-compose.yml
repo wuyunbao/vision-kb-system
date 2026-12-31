@@ -214,6 +214,7 @@ services:
       LLM_MODEL: "${LLM_MODEL}"
       SKILLS_DIR: /app/skills
       TERMINOLOGY_PATH: /app/config/terminology_mapping.json
+      VISION_ASSETS_DIR: /app/assets_store
     volumes:
       - ./exports:/app/exports
       - type: bind
@@ -224,6 +225,7 @@ services:
           create_host_path: false
       - ./skills:/app/skills:ro
       - ./config/terminology_mapping.json:/app/config/terminology_mapping.json:ro
+      - "${VISION_ASSETS_DIR:-./volumes/assets}:/app/assets_store:ro"
     depends_on:
       postgres:
         condition: service_healthy

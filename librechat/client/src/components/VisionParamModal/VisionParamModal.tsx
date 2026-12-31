@@ -6,6 +6,7 @@ import { useChatFormContext } from '~/Providers';
 import { cn } from '~/utils';
 import {
   BRAND_OPTIONS,
+  buildPromptLines,
   EMPTY_FORM_STATE,
   EXAMPLE_2D_STATE,
   GEOMETRY_OPTIONS,
@@ -21,37 +22,6 @@ import {
 } from './constants';
 
 export { VISION_QUICK_SCENARIOS, type QuickScenario, type VisionSceneMode };
-
-function buildPromptLines(state: VisionFormState): string[] {
-  const modeLabel = MODE_OPTIONS.find((item) => item.value === state.mode)?.label ?? state.mode;
-  const geomLabel = GEOMETRY_OPTIONS.find((item) => item.value === state.geometry)?.label ?? state.geometry;
-  const matLabel = MATERIAL_OPTIONS.find((item) => item.value === state.material)?.label ?? state.material;
-  const is3d = state.mode === '3d_profile';
-
-  return [
-    '请为以下机器视觉需求进行参数核对（如有缺项请先向我追问）、光学参数计算、14 品牌库内选型并生成离线视觉方案书：',
-    `- 方案形态：${modeLabel}`,
-    `- 检测任务类型：${state.categories.join('、')}`,
-    `- 工件几何外形：${geomLabel}`,
-    `- 产品材质与表面状态：${matLabel}${state.isMirror ? '（存在镜面反光效果）' : ''}`,
-    state.color.trim() ? `- 工件颜色：${state.color.trim()}` : '',
-    state.dimensionsMm.trim()
-      ? `- ${is3d ? '搜索范围/产品尺寸 (长×宽×高 mm)' : '视野/检测区域 (长×宽 mm)'}：${state.dimensionsMm.trim()}`
-      : '',
-    state.accuracyMm.trim()
-      ? `- ${state.useSubpixel ? '定位/测量精度要求（启用图像亚像素拟合）' : is3d ? '定位/测量精度要求' : '最小缺陷/精度要求'}：${state.accuracyMm.trim()} mm`
-      : '',
-    state.motionSpeedMs.trim()
-      ? `- 检测时工件运动速度：${state.motionSpeedMs.trim()} m/s${state.motionSpeedMs.trim() === '0' ? '（静止工况）' : ''}`
-      : '',
-    state.taktRate.trim() ? `- 检测/工作节拍：${state.taktRate.trim()}` : '',
-    state.minClearanceMm.trim() ? `- 避让距离（最小安装高度）：${state.minClearanceMm.trim()} mm` : '',
-    state.maxWdMm.trim() ? `- 最大工作距离限制：${state.maxWdMm.trim()} mm` : '',
-    state.brand !== '不限' ? `- 品牌偏好：${state.brand}` : '',
-    state.priceTier !== '不限' ? `- 价格档位偏好：${state.priceTier}` : '',
-    state.extraNotes.trim() ? `- 补充要求：${state.extraNotes.trim()}` : '',
-  ].filter(Boolean);
-}
 
 function VisionParamModal() {
   const methods = useChatFormContext();
@@ -91,6 +61,7 @@ function VisionParamModal() {
   };
 
   const is3d = form.mode === '3d_profile';
+  const isMeasure = form.categories.includes('尺寸测量') || form.useSubpixel;
 
   return (
     <>
@@ -111,25 +82,11 @@ function VisionParamModal() {
 
       <Transition appear show={open}>
         <Dialog as="div" className="relative z-[140]" onClose={() => setOpen(false)}>
-          <TransitionChild
-            enter="ease-out duration-200"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-150"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
+          <TransitionChild enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
             <div className={cn('fixed inset-0', DIALOG_SCRIM_CLASS)} aria-hidden="true" />
           </TransitionChild>
           <div className="fixed inset-0 flex items-center justify-center p-4">
-            <TransitionChild
-              enter="ease-out duration-200"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-150"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
+            <TransitionChild enter="ease-out duration-200" enterFrom="opacity-0 scale-95" enterTo="opacity-100 scale-100" leave="ease-in duration-150" leaveFrom="opacity-100 scale-100" leaveTo="opacity-0 scale-95">
               <DialogPanel className="bg-surface-dialog border-border-light text-text-primary max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border p-5 shadow-2xl">
                 <div className="border-border-light mb-4 flex items-center justify-between border-b pb-3">
                   <div>
@@ -262,17 +219,29 @@ function VisionParamModal() {
                     </div>
                     <div>
                       <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        {form.useSubpixel
-                          ? '定位/测量公差 (mm，支持 ±0.05)'
+                        {isMeasure
+                          ? '尺寸公差带全宽 T (mm，支持 ±0.05 或 0.10)'
                           : is3d
-                            ? '定位/测量精度要求 (mm)'
+                            ? '定位精度要求 (mm)'
                             : '最小缺陷 / 特征分辨要求 (mm)'}
                       </label>
                       <input
                         type="text"
                         value={form.accuracyMm}
                         onChange={(e) => updateField('accuracyMm', e.target.value)}
-                        placeholder="如 0.15 或 ±0.05"
+                        placeholder={isMeasure ? '如 0.10 或 ±0.05（自动换算总公差 T）' : '如 0.15'}
+                        className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-text-secondary mb-1 block text-xs font-medium">
+                        目标工作距离 WD (mm)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.wdMm}
+                        onChange={(e) => updateField('wdMm', e.target.value)}
+                        placeholder={is3d ? '如 1500（3D 必填安装距离）' : '如 250'}
                         className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
                       />
                     </div>
@@ -302,25 +271,25 @@ function VisionParamModal() {
                     </div>
                     <div>
                       <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        避让距离 / 最小安装高度 (mm)
+                        避让距离 / 最小安装高度 (mm，可选)
                       </label>
                       <input
                         type="text"
                         value={form.minClearanceMm}
                         onChange={(e) => updateField('minClearanceMm', e.target.value)}
-                        placeholder="不限留空或填 -1，如 150"
+                        placeholder="不限留空，如 150"
                         className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="text-text-secondary mb-1 block text-xs font-medium">
-                        最大工作距离限制 (mm)
+                        最大工作距离限制 (mm，可选)
                       </label>
                       <input
                         type="text"
                         value={form.maxWdMm}
                         onChange={(e) => updateField('maxWdMm', e.target.value)}
-                        placeholder="不限留空或填 -1，如 400"
+                        placeholder="不限留空，如 400"
                         className="border-border-light bg-surface-secondary text-text-primary w-full rounded-lg border px-3 py-1.5 text-xs"
                       />
                     </div>
@@ -404,34 +373,16 @@ function VisionParamModal() {
 
                 <div className="mt-5 flex items-center justify-between gap-2">
                   <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setForm(EXAMPLE_2D_STATE);
-                      }}
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => { setErrorMsg(null); setForm(EXAMPLE_2D_STATE); }}>
                       填入示例
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setForm(EMPTY_FORM_STATE);
-                      }}
-                    >
+                    <Button variant="ghost" size="sm" onClick={() => { setErrorMsg(null); setForm(EMPTY_FORM_STATE); }}>
                       清空
                     </Button>
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
-                      取消
-                    </Button>
-                    <Button variant="default" size="sm" onClick={handleApply}>
-                      一键填入提问
-                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setOpen(false)}>取消</Button>
+                    <Button variant="default" size="sm" onClick={handleApply}>一键填入提问</Button>
                   </div>
                 </div>
               </DialogPanel>

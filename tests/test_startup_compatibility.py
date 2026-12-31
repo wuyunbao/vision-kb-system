@@ -14,7 +14,8 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "search_vision_images"
 TEXT = "search_knowledge_graph"
-BASE = {TEXT, "evaluate_requirement_feasibility", "calc_vision_formula",
+BASE = {"search_image_assets", "check_compatibility", "lookup_product_spec", "select_compatible_kit", "verify_hardware_compatibility",
+        "evaluate_bom_pricing", "search_visual_assets", TEXT, "evaluate_requirement_feasibility", "calc_vision_formula",
         "query_hardware_sql", "render_and_export_solution"}
 
 

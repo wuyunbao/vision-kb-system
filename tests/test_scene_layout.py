@@ -79,3 +79,24 @@ def test_infer_scene_spec_auto_detects_3d_pallet_and_multi_station() -> None:
 
     spec_multi = infer_scene_spec_from_payload({"title": "刹车盘多工位复合视觉检测方案"})
     assert len(spec_multi.stations) == 2
+
+
+def test_infer_scene_spec_covers_box_film_shaft_and_multi_camera() -> None:
+    box = infer_scene_spec_from_payload({"title": "箱体多面外观三工位视觉检测方案"})
+    assert len(box.stations) == 3
+    assert box.stations[0].workpiece == "flat_plate" or box.stations[0].workpiece == "box_pallet"
+    assert box.stations[0].mount == "overhead_gantry"
+    assert box.stations[1].mount == "side_angle" and box.stations[2].mount == "side_angle"
+
+    film = infer_scene_spec_from_payload({"title": "薄膜卷材连续检测方案", "layout": {"fov_mm": 600}})
+    assert film.stations[0].camera_type == "linescan"
+    assert film.stations[0].workpiece == "film_web" and film.stations[0].lighting == "line_light"
+
+    shaft = infer_scene_spec_from_payload({"title": "轴棒旋转线扫检测方案", "layout": {"fov_mm": 80}})
+    assert shaft.stations[0].camera_type == "linescan" and shaft.stations[0].lens_type == "linescan"
+    assert shaft.stations[0].workpiece == "cylinder_shaft" and shaft.stations[0].mount == "rotary_axis"
+
+    four = infer_scene_spec_from_payload({"title": "四相机多工位外观检测方案"})
+    assert len(four.stations) == 4
+    two = infer_scene_spec_from_payload({"title": "多相机检测方案", "layout": {"camera_count": 2}})
+    assert len(two.stations) == 2
