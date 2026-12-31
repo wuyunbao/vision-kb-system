@@ -9,7 +9,9 @@ from __future__ import annotations
 import math
 from typing import Sequence
 
-FONT_FAMILY = "Microsoft YaHei, PingFang SC, Noto Sans CJK SC, WenQuanYi Zen Hei, sans-serif"
+# 字体顺序：容器内 cairosvg 仅识别首个已安装字族，故把随镜像安装的 WenQuanYi 放首位；
+# 浏览器端缺失该字族时会依次回退到微软雅黑/苹方，保证两端中文都能正常渲染。
+FONT_FAMILY = "WenQuanYi Zen Hei, Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif"
 
 # 与 HTML 方案模板一致的主题色（全部内联十六进制）
 C_BG = "#fbfdff"

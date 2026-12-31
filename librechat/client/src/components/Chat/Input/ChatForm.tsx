@@ -35,6 +35,10 @@ import type { QueuedMessageContext } from '@librechat/chat';
 import type { SetterOrUpdater } from 'recoil';
 import type { ExtendedFile, FileSetter, ConvoGenerator, TAskFunction } from '~/common';
 import {
+  activeVisionCategoryAtom,
+  applyVisionCategoryPrefix,
+} from '~/components/VisionParamModal/VisionCategorySelector';
+import {
   useTextarea,
   useAutoSave,
   useLocalize,
@@ -642,6 +646,7 @@ const ChatForm = memo(function ChatForm({
   /** Answer mode, then during-run steering or queueing (a run in flight, or a
    *  queued follow-up about to start), then an ordinary send: the same route
    *  for typed, dictated, and shortcut-bound submissions. */
+  const activeVisionCategory = useAtomValue(activeVisionCategoryAtom);
   const submitComposerText = useCallback(
     (data: { text: string }): false | void =>
       !target.ready || routePending
@@ -659,9 +664,18 @@ const ChatForm = memo(function ChatForm({
               },
               reset: () => methods.reset(),
             },
-            data,
+            { ...data, text: applyVisionCategoryPrefix(data.text, activeVisionCategory) },
           ),
-    [answerMode, steering, submitMessage, methods, index, target.ready, routePending],
+    [
+      answerMode,
+      steering,
+      submitMessage,
+      methods,
+      index,
+      target.ready,
+      routePending,
+      activeVisionCategory,
+    ],
   );
 
   return (

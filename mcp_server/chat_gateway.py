@@ -88,6 +88,7 @@ def run_unified_chat(
     try:
         reply = consult(user_content, history)
     except RuntimeError:
+        _save_turn(conv_id, user_id, client_type, message[:40], user_content, "模型暂不可用，请稍后再试。")
         return dict(conversation_id=conv_id, client_type=client_type, reply_markdown="模型暂不可用，请稍后再试。",
                     model=os.getenv("LLM_MODEL") or "deepseek-flash", degraded=True)
     _save_turn(conv_id, user_id, client_type, message[:40], user_content, reply)
@@ -176,6 +177,7 @@ def _save_turn(conv_id: str, user_id: str, client_type: str, title: str, user_te
             {
                 "$setOnInsert": {"conversation_id": conv_id, "user_id": user_id, "title": title, "created_at": now},
                 "$set": {"client_type": client_type, "updated_at": now},
+                "$addToSet": {"clients": client_type},
                 "$push": {
                     "messages": {
                         "$each": [
@@ -193,6 +195,14 @@ def _save_turn(conv_id: str, user_id: str, client_type: str, title: str, user_te
         client.close()
 
 
+def _history_order(row: dict[str, Any]) -> tuple[datetime, str]:
+    try:
+        dt = datetime.fromisoformat(row["updated_at"])
+    except ValueError:
+        dt = datetime.min
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc), row["conversation_id"])
+
+
 def list_unified_conversations(user_id: str, client_type: str | None, limit: int = 20) -> list[dict[str, Any]]:
     """合并查询小程序统一会话集合与 LibreChat Web 会话集合，实现同账号双端归集。"""
     conn = _mongo_db()
@@ -204,7 +214,7 @@ def list_unified_conversations(user_id: str, client_type: str | None, limit: int
         # 1) 小程序/API 统一会话
         q1: dict[str, Any] = {"user_id": user_id}
         if client_type:
-            q1["client_type"] = client_type
+            q1["$or"] = [{"client_type": client_type}, {"clients": client_type}]
         for doc in db["vision_unified_conversations"].find(q1, {"messages": 0}).sort("updated_at", -1).limit(limit):
             items.append(
                 {
@@ -214,6 +224,7 @@ def list_unified_conversations(user_id: str, client_type: str | None, limit: int
                     "user_id": doc.get("user_id") or "",
                     "client_type": doc.get("client_type") or "miniprogram",
                     "updated_at": str(doc.get("updated_at") or ""),
+                    "clients": doc.get("clients") or [doc.get("client_type") or "miniprogram"],
                 }
             )
         # 2) LibreChat Web 原生会话（按 email 映射到 LibreChat user _id）
@@ -232,10 +243,11 @@ def list_unified_conversations(user_id: str, client_type: str | None, limit: int
                         "user_id": user_id or "",
                         "client_type": "web",
                         "updated_at": str(doc.get("updatedAt") or ""),
+                        "clients": ["web"],
                     }
                 )
-        items.sort(key=lambda x: x["updated_at"], reverse=True)
-        return items[:limit]
+        unique = {row["conversation_id"]: row for row in reversed(items) if row["conversation_id"]}
+        return sorted(unique.values(), key=_history_order, reverse=True)[:limit]
     except Exception:  # noqa: BLE001
         raise HTTPException(503, "会话服务暂不可用") from None
     finally:

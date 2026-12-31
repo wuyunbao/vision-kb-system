@@ -8,13 +8,14 @@
 
 from __future__ import annotations
 
+import json
 import os
-import uuid
 import re
+import uuid
 from dataclasses import asdict
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from collections.abc import Awaitable, Callable
@@ -30,6 +31,7 @@ from chat_flow import chat
 from selection_plan import Plan
 from feasibility import RequirementInput
 from selection_guard import selection_gate
+from compat_guard import run_compatibility_tool
 from formulas import calculate_formula, catalog as formula_catalog
 from selector import ALLOWED_BRANDS, ALLOWED_PRICE_TIERS
 
@@ -44,6 +46,7 @@ SOLUTION_CATEGORIES: tuple[str, ...] = (
     "读码识别",
     "3D轮廓/拆垛",
     "多工位复合方案",
+    "故障排查/知识问答",
     "未分类",
 )
 
@@ -90,13 +93,23 @@ class StructuredRequirement(BaseModel):
     extra_notes: str = ""
 
 
+class CompatibilityCheckRequest(BaseModel):
+    """兼容互斥校验入参（Web / 小程序共用）。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[dict[str, Any]] = Field(default_factory=list, description="待校验硬件项（category/brand/model/attrs）")
+    requirement: RequirementInput | None = None
+    source: Literal["mock", "db"] | None = Field(default=None, description="规则源，默认读 VISION_COMPAT_RULE_SOURCE")
+
+
 class VisionChatRequest(BaseModel):
     """Web / 小程序统一问答与选型入口入参。"""
 
     model_config = ConfigDict(extra="ignore")
 
     conversation_id: str | None = None
-    client_type: Literal["web", "miniprogram"] = "web"
+    client_type: Literal["web", "miniprogram"] | None = None
     message: str = Field(min_length=1, description="用户自然语言提问")
     structured_params: StructuredRequirement | None = None
     requirement: RequirementInput | None = None
@@ -225,6 +238,16 @@ def evaluate_feasibility_api(req: RequirementInput) -> ApiResponse:
     return ApiResponse(code=code, message=verdict.title, data=verdict.model_dump())
 
 
+@router.post("/compatibility/check", response_model=ApiResponse)
+def check_compatibility_api(req: CompatibilityCheckRequest) -> ApiResponse:
+    """相机/镜头/光源/控制器兼容互斥校验：verdict=block 时禁止继续选型与导出。"""
+    result = run_compatibility_tool(req.items, req.requirement, engine=_get_engine(), source=req.source)
+    if result["status"] == "error":
+        return ApiResponse(code=4004, message=result["message"], data=result)
+    code = 0 if result.get("allow_selection") else 4003
+    return ApiResponse(code=code, message=result["message"], data=result)
+
+
 @router.post("/chat", response_model=ApiResponse)
 def unified_chat(
     req: VisionChatRequest, request: Request,
@@ -294,22 +317,39 @@ def _technical_match(engine: Engine) -> str:
     return "(" + " OR ".join(terms) + ")"
 
 
+def _history_item(row: Any) -> dict[str, Any]:
+    sol = row["solution_json"] if isinstance(row["solution_json"], dict) else {}
+    return {
+        "id": row["id"], "created_at": str(row["created_at"]),
+        "category": row["solution_category"], "user_email": row["user_email"] or "",
+        "title": sol.get("title") or row["question"] or "机器视觉选型方案",
+        "review_status": row["review_status"],
+        "summary": sol.get("summary") or "",
+        **{k: sol.get(k) for k in ("html_url", "docx_url", "xlsx_url", "pptx_url", "export_status", "export_message")},
+    }
+
+
 @router.get("/solutions", response_model=ApiResponse)
 def list_solutions(
     category: str | None = None,
     keyword: str | None = None,
     review_status: str | None = None,
     limit: int = 20,
+    before_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
+    after_id: Annotated[int | None, Query(ge=0, le=9223372036854775807)] = None,
+    mine: bool = False,
     user: Principal = Depends(current_user),
 ) -> ApiResponse:
-    """查询已生成的视觉方案列表（普通用户仅看本人记录，管理员看全员）。"""
+    """历史按 ID 降序翻页。增量按 ID 升序返回，避免两次刷新间有多页新增时丢记录。"""
+    if before_id is not None and after_id is not None:
+        raise HTTPException(422, "翻页和增量同步不能同时使用")
     engine = _get_engine()
     if engine is None:
         return ApiResponse(code=5001, message="数据库连接未配置", data={"items": []})
-
     clauses = ["tool_name = 'render_and_export_solution'", "solution_json IS NOT NULL"]
-    params: dict[str, Any] = {"limit": max(1, min(limit, 100))}
-    if not user.admin:
+    size = max(1, min(limit, 100))
+    params: dict[str, Any] = {"limit": size + 1}
+    if mine or not user.admin:
         clauses.append("lower(user_email) = :uid")
         params["uid"] = user.email
     if category:
@@ -322,36 +362,21 @@ def list_solutions(
         clauses.append(_technical_match(engine))
         params["kw"] = f"%{keyword}%"
 
-    sql = (
-        "SELECT id, created_at, solution_category, user_email, question, solution_json, review_status "
-        "FROM audit_logs WHERE " + " AND ".join(clauses) + " ORDER BY id DESC LIMIT :limit"
-    )
+    if after_id is not None or before_id is not None:
+        clauses.append("id > :cursor" if after_id is not None else "id < :cursor")
+        params["cursor"] = after_id if after_id is not None else before_id
+    order = " ASC" if after_id is not None else " DESC"
+    sql = ("SELECT id,created_at,solution_category,user_email,question,solution_json,review_status "
+           "FROM audit_logs WHERE " + " AND ".join(clauses) + " ORDER BY id" + order + " LIMIT :limit")
     try:
         with engine.connect() as conn:
             rows = conn.execute(text(sql), params).mappings().all()
     except SQLAlchemyError:
         raise HTTPException(503, "方案列表暂不可用") from None
 
-    items = []
-    for row in rows:
-        sol = row["solution_json"] if isinstance(row["solution_json"], dict) else {}
-        items.append(
-            {
-                "id": int(row["id"]),
-                "created_at": str(row["created_at"]),
-                "category": row["solution_category"],
-                "user_email": row["user_email"] or "",
-                "title": sol.get("title") or row["question"] or "机器视觉选型方案",
-                "review_status": row["review_status"],
-                "html_url": sol.get("html_url"),
-                "docx_url": sol.get("docx_url"),
-                "xlsx_url": sol.get("xlsx_url"),
-                "pptx_url": sol.get("pptx_url"),
-                "export_status": sol.get("export_status"),
-                "export_message": sol.get("export_message"),
-            }
-        )
-    return ApiResponse(data={"total": len(items), "items": items})
+    items = [_history_item(row) for row in rows[:size]]
+    return ApiResponse(data={"total": len(items), "items": items, "has_more": len(rows) > size,
+                             "next_cursor": items[-1]["id"] if items else None})
 
 
 @router.get("/solutions/{solution_id}", response_model=ApiResponse)
@@ -382,3 +407,73 @@ def get_solution_detail(
             "solution": detail,
         }
     )
+
+
+class SolutionFeedbackRequest(BaseModel):
+    solution_id: int | None = None
+    solution_title: str = Field(default="", max_length=200)
+    rating: Literal["up", "down"]
+    issue_tags: list[str] = Field(default_factory=list, max_length=6)
+    comment: str = Field(default="", max_length=500)
+    conversation_id: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/feedback", response_model=ApiResponse)
+def submit_solution_feedback(
+    req: SolutionFeedbackRequest,
+    user: Principal = Depends(current_user),
+) -> ApiResponse:
+    """一线工程师对方案/问答提交点赞或问题反馈，直通 /admin 人工标注与归因分析队列。"""
+    engine = _get_engine()
+    if engine is None:
+        return ApiResponse(code=5001, message="数据库连接未配置", data=None)
+    clean_tags = [str(t).strip()[:32] for t in req.issue_tags if str(t).strip()]
+    tag_str = "、".join(clean_tags) if clean_tags else ("用户认可" if req.rating == "up" else "待归因优化")
+    prefix = "[用户好评👍]" if req.rating == "up" else "[用户反馈👎]"
+    note = f"{prefix} {tag_str}" + (f"：{req.comment.strip()}" if req.comment.strip() else "")
+
+    with engine.begin() as conn:
+        target_id: int | None = None
+        if req.solution_id is not None:
+            row = conn.execute(
+                text("SELECT id FROM audit_logs WHERE id = :id AND (:admin OR lower(user_email) = :email)"),
+                {"id": req.solution_id, "admin": user.admin, "email": user.email},
+            ).first()
+            target_id = int(row[0]) if row else None
+        elif req.solution_title.strip():
+            row = conn.execute(
+                text(
+                    "SELECT id FROM audit_logs WHERE tool_name = 'render_and_export_solution' "
+                    "AND lower(user_email) = :email AND COALESCE(solution_json->>'title', question, '') ILIKE :kw "
+                    "ORDER BY id DESC LIMIT 1"
+                ),
+                {"email": user.email, "kw": f"%{req.solution_title.strip()}%"},
+            ).first()
+            target_id = int(row[0]) if row else None
+
+        if target_id is not None:
+            conn.execute(
+                text(
+                    "UPDATE audit_logs SET issue_category = :ic, "
+                    "review_note = CASE WHEN COALESCE(review_note, '') = '' THEN :note ELSE review_note || E'\\n' || :note END "
+                    "WHERE id = :id"
+                ),
+                {"ic": "" if req.rating == "up" else tag_str, "note": note, "id": target_id},
+            )
+            return ApiResponse(message="反馈已同步至管理员复核队列", data={"audit_id": target_id, "rating": req.rating})
+
+        inserted = conn.execute(
+            text(
+                "INSERT INTO audit_logs (question, tool_name, tool_args, result_summary, solution_category, user_email, issue_category, review_note, review_status) "
+                "VALUES (:q, 'user_feedback', CAST(:args AS jsonb), :summary, '用户反馈', :email, :ic, :note, 'pending') RETURNING id"
+            ),
+            {
+                "q": req.solution_title or "对话方案反馈",
+                "args": json.dumps({"rating": req.rating, "tags": clean_tags, "conversation_id": req.conversation_id}, ensure_ascii=False),
+                "summary": note[:200],
+                "email": user.email,
+                "ic": "" if req.rating == "up" else tag_str,
+                "note": note,
+            },
+        ).first()
+        return ApiResponse(message="反馈已同步至管理员复核队列", data={"audit_id": int(inserted[0]) if inserted else 0, "rating": req.rating})

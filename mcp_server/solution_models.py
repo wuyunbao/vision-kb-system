@@ -11,6 +11,7 @@ from selector import ALLOWED_PRICE_TIERS
 
 BRAND_HINT = "标准品牌名（必须为 14 个标准品牌之一；参数库未收录的品类填 '参数库未收录' 或留空 ''）：" + "、".join(ALLOWED_BRANDS)
 PRICE_TIER_HINT = "价格档位（仅允许：经济 / 主流 / 高端，未知留空 ''，严禁填具体金额）"
+ATTRS_HINT = "可选：兼容互斥校验用硬件属性（如 lens_mount/sensor_diagonal_mm/lighting/power_w），字段缺失时规则跳过不猜值"
 
 
 def _normalize_brand(value: str) -> str:
@@ -64,6 +65,7 @@ class SelectedHardware(BaseModel):
     reason: str = Field(default="", description="选型依据与匹配说明")
     price_tier: str = Field(default="", description=PRICE_TIER_HINT)
     drawing_path: str | None = Field(default=None, description="尺寸图相对路径，无则 null")
+    attrs: dict[str, Any] = Field(default_factory=dict, description=ATTRS_HINT)
 
     @field_validator("brand")
     @classmethod
@@ -87,6 +89,7 @@ class BomItem(BaseModel):
     price_tier: str = Field(default="", description=PRICE_TIER_HINT)
     drawing_path: str | None = Field(default=None, description="尺寸图相对路径，无则 null")
     note: str = Field(default="", description="备注说明")
+    attrs: dict[str, Any] = Field(default_factory=dict, description=ATTRS_HINT)
 
     @field_validator("brand")
     @classmethod

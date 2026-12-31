@@ -94,6 +94,7 @@ export interface VisionFormState {
   color: string;
   dimensionsMm: string;
   accuracyMm: string;
+  wdMm: string;
   motionSpeedMs: string;
   taktRate: string;
   minClearanceMm: string;
@@ -113,6 +114,7 @@ export const EMPTY_FORM_STATE: VisionFormState = {
   color: '',
   dimensionsMm: '',
   accuracyMm: '',
+  wdMm: '',
   motionSpeedMs: '',
   taktRate: '',
   minClearanceMm: '',
@@ -132,6 +134,7 @@ export const EXAMPLE_2D_STATE: VisionFormState = {
   color: '银白色',
   dimensionsMm: '120 × 80',
   accuracyMm: '0.15',
+  wdMm: '250',
   motionSpeedMs: '0',
   taktRate: '40 pcs/min',
   minClearanceMm: '150',
@@ -194,6 +197,10 @@ export function validateVisionForm(state: VisionFormState): string | null {
       return '工件运动速度必须为大于等于 0 的数值（静止工况请填 0）。';
     }
   }
+  const wd = state.wdMm.trim() ? Number(state.wdMm.trim()) : null;
+  if (wd !== null && (!Number.isFinite(wd) || wd <= 0)) {
+    return '目标工作距离 WD 必须为正数（mm）。';
+  }
   const minH = state.minClearanceMm.trim() ? Number(state.minClearanceMm.trim()) : null;
   const maxH = state.maxWdMm.trim() ? Number(state.maxWdMm.trim()) : null;
   if (minH !== null && (!Number.isFinite(minH) || (minH < 0 && minH !== -1))) {
@@ -205,5 +212,49 @@ export function validateVisionForm(state: VisionFormState): string | null {
   if (minH !== null && maxH !== null && minH > 0 && maxH > 0 && minH > maxH) {
     return '避让距离（最小高度）不得大于最大工作距离限制。';
   }
+  if (wd !== null && minH !== null && minH > 0 && wd < minH) {
+    return '目标工作距离 WD 不得小于最小避让距离。';
+  }
+  if (wd !== null && maxH !== null && maxH > 0 && wd > maxH) {
+    return '目标工作距离 WD 不得大于最大工作距离限制。';
+  }
   return null;
+}
+
+export function buildPromptLines(state: VisionFormState): string[] {
+  const modeLabel = MODE_OPTIONS.find((item) => item.value === state.mode)?.label ?? state.mode;
+  const geomLabel = GEOMETRY_OPTIONS.find((item) => item.value === state.geometry)?.label ?? state.geometry;
+  const matLabel = MATERIAL_OPTIONS.find((item) => item.value === state.material)?.label ?? state.material;
+  const is3d = state.mode === '3d_profile';
+  const isMeasure = state.categories.includes('尺寸测量') || state.useSubpixel;
+  const parsedAcc = parseAccuracy(state.accuracyMm);
+  const kFactor = isMeasure ? 5 : 3;
+
+  return [
+    '请为以下机器视觉需求进行参数核对（如有缺项请先向我追问）、确定性光学参数计算、14 品牌库内联合兼容选型并生成离线视觉方案书：',
+    `- 方案形态：${modeLabel}`,
+    `- 检测任务类型：${state.categories.join('、')}`,
+    `- 工件几何外形：${geomLabel}`,
+    `- 产品材质与表面状态：${matLabel}${state.isMirror ? '（存在镜面反光效果）' : ''}`,
+    state.color.trim() ? `- 工件颜色：${state.color.trim()}` : '',
+    state.dimensionsMm.trim()
+      ? `- ${is3d ? '搜索范围/产品尺寸 (长×宽×高 mm)' : '视野/检测区域 FOV (长×宽 mm)'}：${state.dimensionsMm.trim()}`
+      : '',
+    state.accuracyMm.trim()
+      ? isMeasure
+        ? `- 尺寸公差带全宽 T (tolerance_mm)：${parsedAcc || state.accuracyMm.trim()} mm（原始输入 ${state.accuracyMm.trim()}）`
+        : `- ${is3d ? '定位精度要求' : '最小缺陷/特征尺寸 (min_defect_mm)'}：${state.accuracyMm.trim()} mm`
+      : '',
+    `- 过采样系数 (oversampling_factor)：k=${kFactor}${state.useSubpixel ? '（启用亚像素边缘/圆心拟合）' : ''}`,
+    state.wdMm.trim() ? `- 目标工作距离 WD (wd_mm)：${state.wdMm.trim()} mm` : '',
+    state.motionSpeedMs.trim()
+      ? `- 检测时工件运动速度：${state.motionSpeedMs.trim()} m/s${state.motionSpeedMs.trim() === '0' ? '（静止工况）' : ''}`
+      : '',
+    state.taktRate.trim() ? `- 检测/工作节拍：${state.taktRate.trim()}` : '',
+    state.minClearanceMm.trim() ? `- 避让距离（最小安装高度）：${state.minClearanceMm.trim()} mm` : '',
+    state.maxWdMm.trim() ? `- 最大工作距离限制：${state.maxWdMm.trim()} mm` : '',
+    state.brand !== '不限' ? `- 品牌偏好：${state.brand}` : '',
+    state.priceTier !== '不限' ? `- 价格档位偏好：${state.priceTier}` : '',
+    state.extraNotes.trim() ? `- 补充要求：${state.extraNotes.trim()}` : '',
+  ].filter(Boolean);
 }

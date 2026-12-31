@@ -77,6 +77,24 @@ def list_weights(engine: Engine) -> list[dict[str, Any]]:
     ]
 
 
+def save_weights(engine: Engine, operator_email: str, values: dict[str, float]) -> None:
+    if not values or any(not 0 <= v <= 1 for v in values.values()):
+        raise ValueError("权重须在 0 到 1 之间")
+    with engine.begin() as conn:
+        previous = dict(conn.execute(text(
+            "SELECT weight_key,weight_value FROM selection_weights ORDER BY weight_key FOR UPDATE"
+        )).all())
+        if not values.keys() <= previous.keys():
+            raise ValueError("权重名称不存在")
+        changes = {}
+        for key, val in values.items():
+            saved = conn.scalar(text(
+                "UPDATE selection_weights SET weight_value=:v,updated_at=NOW() WHERE weight_key=:k "
+                "RETURNING weight_value"), {"v": val, "k": key})
+            changes[key] = {"before": float(previous[key]), "after": float(saved)}
+        write_admin_op_log(conn, operator_email, "update_selection_weights", "selection_weights", changes)
+
+
 def get_terminology() -> dict[str, Any]:
     if not TERMINOLOGY_PATH.is_file():
         return {"brands": [], "terms": [], "brands_count": 0, "terms_count": 0}

@@ -17,7 +17,9 @@ RUN if [ -n "${APT_MIRROR}" ]; then \
     fi \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-        libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 shared-mime-info fonts-wqy-zenhei \
+        libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 shared-mime-info fontconfig fonts-wqy-zenhei \
+    && printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n  <alias><family>sans-serif</family><prefer><family>WenQuanYi Zen Hei</family></prefer></alias>\n  <alias><family>Microsoft YaHei</family><prefer><family>WenQuanYi Zen Hei</family></prefer></alias>\n  <alias><family>PingFang SC</family><prefer><family>WenQuanYi Zen Hei</family></prefer></alias>\n  <alias><family>Noto Sans CJK SC</family><prefer><family>WenQuanYi Zen Hei</family></prefer></alias>\n</fontconfig>\n' > /etc/fonts/local.conf \
+    && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./

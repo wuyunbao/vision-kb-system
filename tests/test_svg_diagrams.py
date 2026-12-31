@@ -25,6 +25,11 @@ def test_all_diagrams_valid_xml_without_external_refs() -> None:
         extra: dict[str, object] = {}
         if diagram_type == "multi_station_overview":
             extra = {"stations": SAMPLE_STATIONS}
+        elif diagram_type == "multi_station_25d":
+            extra = {"payload": {"title": "双工位检测", "layout": {"stations": [
+                {"name": "工位1 端面", "camera_type": "area"},
+                {"name": "工位2 圆周线扫", "camera_type": "linescan"},
+            ]}}}
         elif diagram_type == "shaft_rotary_linescan":
             extra = {"diameter_mm": 60, "line_rate_hz": 4000}
         svg = sd.render_diagram(diagram_type, {**params, **extra})
@@ -35,6 +40,22 @@ def test_all_diagrams_valid_xml_without_external_refs() -> None:
         urls = [url for url in EXTERNAL_URL.findall(svg) if url != "http://www.w3.org/2000/svg"]
         assert urls == [], f"{diagram_type} 存在外部资源引用: {urls}"
         assert "<script" not in svg and "http" not in svg.replace("http://www.w3.org/2000/svg", "")
+
+
+def test_ppt_layout_uses_25d_engine_and_html_inlines_lightpath() -> None:
+    import renderer
+    from solution_models import SolutionPayload
+
+    payload = SolutionPayload(
+        title="单工位划痕检测", formula_results=[{"formula_id": "F01"}],
+        layout={"working_distance_mm": 300, "fov_mm": 100},
+    )
+    svg = sd.render_diagram("multi_station_25d", {"payload": payload.model_dump()})
+    assert "FOV" in svg and 'font-family="' in svg and 'xmlns="http://www.w3.org/2000/svg"' not in svg
+    ET.fromstring(svg)
+    html = renderer.render_html(payload, "test")
+    assert "光路示意图（2.5D）" in html and "W 300 mm" in html
+    assert "http://" not in html and "https://" not in html
 
 
 def test_workflow_custom_steps_and_default() -> None:

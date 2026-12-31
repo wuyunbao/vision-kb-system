@@ -51,7 +51,9 @@ def _load() -> ModuleType:
     sys.path.insert(0, str(ROOT / "mcp_server"))
     import server
     expected = {"evaluate_requirement_feasibility", TOOL, "calc_vision_formula", "query_hardware_sql",
-                "render_and_export_solution"}
+                "render_and_export_solution", "check_compatibility", "search_image_assets",
+                "lookup_product_spec", "select_compatible_kit", "verify_hardware_compatibility",
+                "evaluate_bom_pricing", "search_visual_assets"}
     assert set(registry) == expected
     assert "search_vision_images" not in str(server.query_hardware_sql.__doc__)
     registry.clear()

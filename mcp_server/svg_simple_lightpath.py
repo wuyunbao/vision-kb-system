@@ -136,8 +136,12 @@ def _wd_dimension(params: Mapping[str, Any]) -> str:
     )
 
 
-def render_simple_lightpath(params: Mapping[str, Any] | None = None) -> str:
-    """简单光路示意：相机垂直俯视 + 视场锥 + 工件 + W（可选带数值）。"""
+def render_simple_lightpath(params: Mapping[str, Any] | None = None, *, inline: bool = False) -> str:
+    """简单光路示意：相机垂直俯视 + 视场锥 + 工件 + W（可选带数值）。
+
+    inline=True 时剥离 xmlns，供单文件 HTML 内联嵌入（离线自包含体检禁止出现 http:// 字样）；
+    PPT 光栅化仍使用默认带命名空间的完整 SVG。
+    """
     params = params or {}
     parts = [
         _ground(),
@@ -148,4 +152,5 @@ def render_simple_lightpath(params: Mapping[str, Any] | None = None) -> str:
         _wd_dimension(params),
         text(516, 80, "工业相机", size=12.5, fill=C_MUTED, anchor="start"),
     ]
-    return svg_document(CANVAS_W, CANVAS_H, SIMPLE_LIGHTPATH_TITLE, "".join(parts))
+    svg = svg_document(CANVAS_W, CANVAS_H, SIMPLE_LIGHTPATH_TITLE, "".join(parts))
+    return svg.replace(' xmlns="http://www.w3.org/2000/svg"', "") if inline else svg

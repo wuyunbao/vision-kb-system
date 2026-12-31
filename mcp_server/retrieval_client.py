@@ -70,11 +70,19 @@ class Reference(Wire):
     page: int | None = Field(ge=1)
 
 
+class SourceReference(Wire):
+    reference_id: Id
+    file_path: str = Field(min_length=1, max_length=256, pattern=r"^[^/\\]+$")
+    snippet: str | None = Field(default=None, max_length=160)
+    chunk_id: Id | None = None
+
+
 class Legacy(Wire):
     status: Literal["ok"]
     mode: Mode
     response: Text
-    references: list[Reference] = Field(max_length=0)
+    references: list[SourceReference] = Field(max_length=10)
+    normalized_terms: list[str] = Field(default_factory=list, max_length=6)
 
 
 class Unified(Wire):
@@ -166,10 +174,12 @@ def _convert(res: httpx.Response, mode: str, key: str) -> dict[str, Any]:
     data = json.loads(res.content.decode("utf8"), object_pairs_hook=_unique)
     if not isinstance(data, dict) or data.get("mode") != mode:
         raise ValueError
-    if set(data) == set(Legacy.model_fields):
+    if set(data) <= set(Legacy.model_fields):
         old = Legacy.model_validate(data)
-        _check(old.response, key, "response")
-        return dict(status="ok", answer=old.response, message="知识图谱检索完成", mode=mode, references=[])
+        _check(data, key)
+        return dict(status="ok", answer=old.response, message="知识图谱检索完成", mode=mode,
+                    references=[r.model_dump(exclude_none=True) for r in old.references],
+                    **({"normalized_terms": old.normalized_terms} if old.normalized_terms else {}))
     new = Unified.model_validate(data)
     if new.error_code:
         return dict(failure(new.error_code), retrieval_status="error")

@@ -1,0 +1,50 @@
+<view class="container">
+  <view class="card">
+    <view class="section-title">01 结构化视觉需求录入</view>
+    <view class="muted">留空字段不设默认值，系统将在校验或对话中主动追问确认。</view>
+
+    <text class="field-label">场景形态</text>
+    <view class="chips">
+      <view wx:for="{{modes}}" wx:key="value"
+        class="chip {{mode === item.value ? 'chip-active' : ''}}"
+        data-val="{{item.value}}" bindtap="onSelectMode">{{item.label}}</view>
+    </view>
+
+    <text class="field-label">业务分类（可选，同步至后台归类）</text>
+    <view class="chips">
+      <view wx:for="{{solutionCategories}}" wx:key="*this"
+        class="chip {{category === item ? 'chip-active' : ''}}"
+        data-val="{{item}}" bindtap="onSelectCategory">{{item}}</view>
+    </view>
+
+    <text class="field-label">目标视野 FOV_X (mm)</text>
+    <input class="input-box" type="digit" placeholder="例如 120" value="{{fovX}}" data-key="fovX" bindinput="onInput" />
+
+    <text class="field-label">最小缺陷 / 公差尺寸 (mm)</text>
+    <input class="input-box" type="digit" placeholder="例如 0.2（100μm 请填 0.1）" value="{{minDefect}}" data-key="minDefect" bindinput="onInput" />
+
+    <text class="field-label">工作距离 WD (mm，可选)</text>
+    <input class="input-box" type="digit" placeholder="例如 300" value="{{wdMm}}" data-key="wdMm" bindinput="onInput" />
+
+    <text class="field-label">工件运动速度 (mm/s，静止填 0)</text>
+    <input class="input-box" type="digit" placeholder="静止停拍填 0" value="{{motionSpeed}}" data-key="motionSpeed" bindinput="onInput" />
+
+    <text class="field-label">工件材质与表面状态</text>
+    <input class="input-box" type="text" placeholder="如 漫反射金属 / 高反光镜面 / 透明玻璃" value="{{material}}" data-key="material" bindinput="onInput" />
+
+    <text class="field-label">过采样系数 k</text>
+    <view class="chips">
+      <view wx:for="{{[3, 5, 10]}}" wx:key="*this"
+        class="chip {{oversampling === item ? 'chip-active' : ''}}"
+        data-val="{{item}}" bindtap="onSelectK">k = {{item}}</view>
+    </view>
+
+    <view wx:if="{{verdictMsg}}" class="warn-box">
+      <view style="font-weight:600;">{{verdictTitle}}</view>
+      <view style="margin-top:6rpx;">{{verdictMsg}}</view>
+    </view>
+
+    <button class="btn-outline" loading="{{checking}}" bindtap="onCheckFeasibility">先做物理可行性预检</button>
+    <button class="btn-primary" bindtap="onSubmitForm">提交需求并进入智能选型</button>
+  </view>
+</view>

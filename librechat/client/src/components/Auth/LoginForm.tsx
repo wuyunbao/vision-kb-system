@@ -12,9 +12,18 @@ import {
 } from '@librechat/client';
 import type { TLoginUser, TStartupConfig } from 'librechat-data-provider';
 import type { TAuthContext } from '~/common';
-import { useResendVerificationEmail, useGetStartupConfig } from '~/data-provider';
-import { validateEmail } from '~/utils';
+import { useResendVerificationEmail } from '~/data-provider';
 import { useLocalize } from '~/hooks';
+
+const INTERNAL_DOMAIN = 'visionkb.local';
+
+export function toCanonicalLoginEmail(rawAccount: string): string {
+  const trimmed = rawAccount.trim();
+  if (!trimmed) {
+    return '';
+  }
+  return trimmed.includes('@') ? trimmed : `${trimmed.toLowerCase()}@${INTERNAL_DOMAIN}`;
+}
 
 type TLoginFormProps = {
   onSubmit: (data: TLoginUser) => void;
@@ -35,15 +44,9 @@ const LoginForm: React.FC<TLoginFormProps> = ({ onSubmit, startupConfig, error, 
   const [showResendLink, setShowResendLink] = useState<boolean>(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
-  const { data: config } = useGetStartupConfig();
-  const useUsernameLogin = config?.ldap?.username;
   const validTheme = isDark(theme) ? 'dark' : 'light';
   const requireCaptcha = Boolean(startupConfig.turnstile?.siteKey);
-  /** The `webauthn` token lets the browser offer a passkey inline in this field's autofill. */
-  const baseAutoComplete = useUsernameLogin ? 'username' : 'email';
-  const emailAutoComplete = startupConfig.passkeyLoginEnabled
-    ? `${baseAutoComplete} webauthn`
-    : baseAutoComplete;
+  const emailAutoComplete = startupConfig.passkeyLoginEnabled ? 'username webauthn' : 'username';
 
   useEffect(() => {
     if (error && error.includes('422') && !showResendLink) {
@@ -98,7 +101,9 @@ const LoginForm: React.FC<TLoginFormProps> = ({ onSubmit, startupConfig, error, 
         className="mt-6"
         aria-label="Login form"
         method="POST"
-        onSubmit={handleSubmit((data) => onSubmit(data))}
+        onSubmit={handleSubmit((data) =>
+          onSubmit({ ...data, email: toCanonicalLoginEmail(data.email) }),
+        )}
       >
         <div className="mb-4">
           <div className="relative">
@@ -107,22 +112,18 @@ const LoginForm: React.FC<TLoginFormProps> = ({ onSubmit, startupConfig, error, 
               type="text"
               id="email"
               autoComplete={emailAutoComplete}
-              aria-label={localize('com_auth_email')}
+              aria-label="用户名"
               {...register('email', {
-                required: localize('com_auth_email_required'),
+                required: '请输入用户名',
+                minLength: { value: 3, message: '用户名至少 3 个字符' },
                 maxLength: { value: 120, message: localize('com_auth_email_max_length') },
-                validate: useUsernameLogin
-                  ? undefined
-                  : (value) => validateEmail(value, localize('com_auth_email_pattern')),
               })}
               aria-invalid={!!errors.email}
               variant="floating"
               placeholder=" "
             />
             <label htmlFor="email" className={floatingLabel}>
-              {useUsernameLogin
-                ? localize('com_auth_username').replace(/ \(.*$/, '')
-                : localize('com_auth_email_address')}
+              用户名
             </label>
           </div>
           {renderError('email')}

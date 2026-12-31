@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -110 200 210" width="200" height="210">
+<polygon points="-22.5,-47.0 67.5,5.0 22.5,31.0 -67.5,-21.0" fill="#cbd5e1" stroke="#334e68" stroke-width="1"/><polygon points="-67.5,-21.0 22.5,31.0 22.5,39.0 -67.5,-13.0" fill="#94a3b8" stroke="#334e68" stroke-width="1"/><polygon points="67.5,5.0 22.5,31.0 22.5,39.0 67.5,13.0" fill="#64748b" stroke="#334e68" stroke-width="1"/><line x1="-32.9" y1="-33.0" x2="32.9" y2="5.0" stroke="#64748b" stroke-width="22" stroke-linecap="round"/><line x1="-32.9" y1="-36.0" x2="32.9" y2="2.0" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/><ellipse cx="32.9" cy="5.0" rx="8" ry="11" fill="#94a3b8" stroke="#334e68"/>
+</svg>

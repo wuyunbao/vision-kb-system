@@ -1,0 +1,91 @@
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  background: #f1f5f9;
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 24rpx;
+  background: #ffffff;
+  border-bottom: 1rpx solid #e2e8f0;
+}
+.chat-title { font-size: 30rpx; font-weight: 700; color: #1e3a8a; }
+.new-btn {
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 24rpx;
+  border: 1rpx solid #bfdbfe;
+}
+
+.chat-body { flex: 1; padding: 20rpx 20rpx 8rpx; box-sizing: border-box; }
+
+.msg-row { display: flex; margin-bottom: 18rpx; }
+.msg-user { justify-content: flex-end; }
+.msg-assistant { justify-content: flex-start; }
+.msg-bubble {
+  max-width: 84%;
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.05);
+}
+.bubble-user { background: #dbeafe; border-top-right-radius: 6rpx; }
+.bubble-assistant { background: #ffffff; border-top-left-radius: 6rpx; }
+.bubble-failed { background: #fef2f2; border: 1rpx solid #fecaca; }
+.msg-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 18rpx;
+  font-size: 21rpx;
+  color: #64748b;
+  margin-bottom: 8rpx;
+}
+.msg-text { display: block; font-size: 27rpx; white-space: pre-wrap; word-break: break-all; color: #0f172a; }
+.msg-tags { margin-top: 10rpx; display: flex; gap: 8rpx; flex-wrap: wrap; }
+.msg-actions { margin-top: 10rpx; }
+.link-btn { color: #1d4ed8; font-size: 25rpx; font-weight: 600; }
+
+.typing { display: flex; gap: 8rpx; padding: 6rpx 0; }
+.dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #93c5fd; }
+
+.quick-bar { white-space: nowrap; padding: 4rpx 20rpx 12rpx; box-sizing: border-box; }
+.quick-chip {
+  display: inline-block;
+  padding: 12rpx 20rpx;
+  margin-right: 12rpx;
+  background: #ffffff;
+  border: 1rpx solid #bfdbfe;
+  border-radius: 999rpx;
+  color: #1d4ed8;
+  font-size: 24rpx;
+}
+
+.chat-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 20rpx 24rpx;
+  background: #ffffff;
+  border-top: 1rpx solid #e2e8f0;
+}
+.chat-input {
+  background: #f8fafc;
+  border: 1rpx solid #cbd5e1;
+  border-radius: 14rpx;
+  padding: 18rpx 20rpx;
+  font-size: 27rpx;
+}
+.send-btn {
+  padding: 18rpx 28rpx;
+  border-radius: 14rpx;
+  background: linear-gradient(90deg, #1d4ed8, #2563eb);
+  color: #ffffff;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.send-disabled { opacity: 0.55; }

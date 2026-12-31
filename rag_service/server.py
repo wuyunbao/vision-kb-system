@@ -13,6 +13,7 @@ from importlib.util import find_spec
 import os
 import sys
 from collections.abc import AsyncIterator
+import re
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -241,9 +242,24 @@ def _apply_brand_guardrail(req: QueryRequest) -> str:
     if None in names:
         raise HTTPException(status_code=400, detail="品牌为空、未收录或存在歧义")
     if not req.brand_filter:
-        return "仅基于已知知识图谱与参数事实回答，严禁编造参数或具体金额单价；涉及品牌时只允许以下标准品牌。" + "、".join(ALLOWED_BRANDS)
+        return "仅基于已知知识图谱与参数事实回答，严禁编造参数或具体金额单价；涉及品牌时只允许以下标准品牌。" + "、".join(sorted(index.canonical_names))
     allowed = "、".join(name for name in names if name)
     return f"严格限定在以下品牌范围内回答：{allowed}。若知识库无对应记录请明确说明“知识库未收录”，严禁编造。"
+
+
+def _extract_references_from_answer(answer: str) -> tuple[str, list[dict[str, str]]]:
+    """解析 LightRAG 返回文本末尾的 References 引用段，结构化输出文档名/来源路径。"""
+    refs: list[dict[str, str]] = []
+    match = re.search(r"(?:^|\n)#{1,4}\s*References\s*\n([\s\S]+)$", answer, flags=re.IGNORECASE)
+    if not match:
+        return answer, refs
+    ref_block = match.group(1)
+    for line in ref_block.splitlines():
+        cleaned = line.strip()
+        m = re.match(r"^[-*•]?\s*\[?(\d+)\]?\s*[:.]?\s*(.+)$", cleaned)
+        if m:
+            refs.append({"reference_id": m.group(1), "file_path": m.group(2).strip()})
+    return answer[:match.start()].strip() or answer, refs
 
 
 @_old_query.post("/query", dependencies=[Depends(_verify_api_key)], response_model=dict[str, Any])
@@ -252,18 +268,46 @@ async def query_kg(req: QueryRequest, request: Request) -> dict[str, Any] | Resp
         return await reject_legacy_delegation(request.app.state.retrieval_audit)
     rag = _require_rag()
     guardrail_prompt = _apply_brand_guardrail(req)
+    expanded_query, normalized_terms = req.query.strip(), []
+    if (Path(__file__).resolve().parents[1] / "mcp_server" / "brand_catalog.py").is_file():
+        from mcp_server.brand_catalog import expand_query_terms
+        expanded_query, normalized_terms = expand_query_terms(expanded_query)
+    elif find_spec("brand_catalog") is not None:
+        from brand_catalog import expand_query_terms
+        expanded_query, normalized_terms = expand_query_terms(expanded_query)
     param = QueryParam(
         mode=req.mode,
         top_k=req.top_k,
         user_prompt=guardrail_prompt,
         include_references=True,
     )
-    answer = await rag.aquery(req.query.strip(), param=param)
+    raw_answer = await rag.aquery(expanded_query, param=param)
+    text_answer = raw_answer if isinstance(raw_answer, str) else str(raw_answer)
+    text_answer, references = _extract_references_from_answer(text_answer)
+    # 兜底：若模型未按 Markdown References 段输出，调用 aquery_data/chunks_vdb 提取 Top 来源路径
+    if not references and getattr(rag, "chunks_vdb", None) is not None:
+        try:
+            hits = await rag.chunks_vdb.query(expanded_query, top_k=min(req.top_k, 6))
+            seen: set[str] = set()
+            for idx, h in enumerate(hits or [], start=1):
+                fp = str(h.get("file_path") or h.get("full_doc_id") or "").strip()
+                score = float(h.get("distance") or h.get("score") or 1.0)
+                if fp and fp not in seen and score >= req.min_score:
+                    seen.add(fp)
+                    references.append({
+                        "reference_id": str(idx),
+                        "file_path": fp,
+                        **({"chunk_id": h["id"]} if isinstance(h.get("id"), str) else {}),
+                        "snippet": str(h.get("content") or "")[:160],
+                    })
+        except Exception:  # noqa: BLE001 - 溯源降级不影响主回答
+            pass
     return {
         "status": "ok",
         "mode": req.mode,
-        "response": answer if isinstance(answer, str) else str(answer),
-        "references": [],
+        **({"normalized_terms": normalized_terms} if normalized_terms else {}),
+        "response": text_answer,
+        "references": [dict(ref, file_path=re.split(r"[/\\\\]", ref["file_path"])[-1]) for ref in references[:10]],
     }
 
 

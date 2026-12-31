@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import sys
 from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 import native_review
 import image_tool
@@ -25,13 +27,20 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine, text
 
 from audit_fields import _json_default, _extract_question, _infer_solution_category
-from access import is_mcp_authorized, Principal, can_download, current_user, trusted_email
+from access import is_mcp_authorized, Principal, can_download, current_user, resolve_mcp_role, trusted_email
 from chat_flow import Tools, receipt
+from generation_trace import TRACE, request_trace, snapshot, write_event
+from image_api import image_router
+from image_index import match_images
 from api_v1 import router as vision_v1_router
 from feasibility import RequirementInput
 from selection_delivery import export_selected, prepare
 from selection_plan import Plan
 from selection_guard import check_requirement, selection_gate
+from compat_guard import apply_compatibility_notes, block_message, evaluate_payload_compatibility, run_compatibility_tool
+from compatibility import CompatibilitySourceError
+from category_classifier import infer_audit_category
+from extra_tools import register_extra_tools_and_routes
 from formulas import FormulaResult, calculate_formula, catalog
 from renderer import SolutionPayload, render_solution
 from selector import HardwareQuery, SelectionResult, query_hardware
@@ -40,6 +49,7 @@ ALLOWED_LIGHTRAG_MODES = retrieval_client.MODES
 RETRIEVAL_POLICY: retrieval_client.IdentityPolicy | None = None
 _ENGINE: Engine | None = None
 _CURRENT_USER_EMAIL: ContextVar[str] = ContextVar("current_user_email", default="")
+_CURRENT_USER_ROLE: ContextVar[str] = ContextVar("current_user_role", default="USER")
 
 
 def _get_engine() -> Engine | None:
@@ -54,7 +64,8 @@ def _get_engine() -> Engine | None:
 
 
 def _write_audit(tool_name: str, args: dict[str, Any], missing_fields: list[str],
-                 result_summary: str | None, solution_json: Any, error_message: str | None) -> bool:
+                 result_summary: str | None, solution_json: Any, error_message: str | None,
+                 result: dict[str, Any] | None = None) -> bool:
     """事务提交后才可确认导出文件归属。"""
     engine = _get_engine()
     if engine is None:
@@ -63,29 +74,21 @@ def _write_audit(tool_name: str, args: dict[str, Any], missing_fields: list[str]
     params = {
         "question": _extract_question(args),
         "tool_name": tool_name,
-        "tool_args": json.dumps(args, ensure_ascii=False, default=_json_default),
+        "tool_args": snapshot({**args, "_trace": TRACE.get()} if TRACE.get() else args),
         "missing_fields": json.dumps(missing_fields, ensure_ascii=False),
         "result_summary": result_summary,
         "solution_json": json.dumps(solution_json, ensure_ascii=False, default=_json_default)
         if solution_json is not None
         else None,
-        "solution_category": _infer_solution_category(tool_name, solution_json),
+        "solution_category": infer_audit_category(tool_name, args, solution_json),
         "user_email": _CURRENT_USER_EMAIL.get(""),
         "error_message": error_message,
     }
-    sql = text(
-        "INSERT INTO audit_logs "
-        "(question, tool_name, tool_args, missing_fields, result_summary, solution_json, solution_category, user_email, error_message) "
-        "VALUES (:question, :tool_name, CAST(:tool_args AS jsonb), CAST(:missing_fields AS jsonb), "
-        ":result_summary, CAST(:solution_json AS jsonb), :solution_category, :user_email, :error_message)"
-    )
     try:
-        with engine.begin() as conn:
-            inserted = conn.execute(text(sql.text + " RETURNING id") if receipt.get() is not None else sql, params)
-            key = inserted.scalar_one() if receipt.get() is not None else None
+        ok, key = write_event(engine, params, result or {}, receipt.get() is not None)
         if key is not None:
             receipt.set(key)
-        return inserted.rowcount != 0
+        return ok
     except Exception as exc:  # noqa: BLE001 - 审计降级必须不影响业务返回
         print(f"[audit] 写入 audit_logs 失败: {type(exc).__name__}", file=sys.stderr)
         return False
@@ -117,15 +120,19 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
     """统一审计装饰器：记录成功/异常调用、缺失字段与方案 JSON。"""
 
     def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        signature = inspect.signature(fn)
+
         @wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             if tool_name == "search_knowledge_graph":
                 return _audited_search(fn, *args, **kwargs)
+            inputs: dict[str, Any] = {}
             missing: list[str] = []
             solution_json: Any = None
             summary: str | None = None
             error_message: str | None = None
             try:
+                inputs = deepcopy(dict(signature.bind_partial(*args, **kwargs).arguments))
                 issue = native_review.guard(tool_name, kwargs, _CURRENT_USER_EMAIL.get(""), _get_engine)
                 result = dict(status="clarify", message=issue, missing_fields=[issue]) if issue else fn(*args, **kwargs)
                 if isinstance(result, dict):
@@ -144,6 +151,7 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                         solution_json = {**solution_json,
                             **{k: result.get(k) for k in ("html_url", "docx_url", "xlsx_url", "pptx_url")},
                             "pptx_warnings": result.get("pptx_warnings", []),
+                            "compatibility": result.get("compatibility"),
                             "export_status": result["status"],
                             "export_message": result.get("message"),
                         }
@@ -154,12 +162,12 @@ def audited(tool_name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]
                 result = {"status": "error", "message": "工具执行发生内部异常，请检查必填参数或稍后重试",
                           "missing_fields": missing}
             try:
-                saved = _write_audit(tool_name, native_review.audited_args(kwargs), missing, summary, solution_json, error_message)
+                saved = _write_audit(tool_name, native_review.audited_args(inputs), missing, summary, solution_json, error_message, result)
             except Exception:
                 print("[audit] 审计不可用", file=sys.stderr)
                 saved = False
             if tool_name == "render_and_export_solution" and result.get("status") in ("ok", "partial"):
-                if not saved or not solution_json or not result.get("html_url") or not _CURRENT_USER_EMAIL.get():
+                if not saved or not solution_json or not any(result.get(k + "_url") for k in ("html","docx","xlsx","pptx")) or not _CURRENT_USER_EMAIL.get():
                     return {"status": "error", "message": "方案交付未完成，暂时无法授权预览或下载，请稍后重试。"}
             return result
 
@@ -206,6 +214,12 @@ def calc_vision_formula(
     return payload
 
 
+@audited("check_compatibility")
+def check_compatibility(items: list[dict[str, Any]], requirement: RequirementInput | None = None, source: str | None = None) -> dict[str, Any]:
+    """【选型后必调兼容校验】对相机/镜头/光源/控制器组合做接口、像面、分辨率、带宽、功率、工作距离与照明互斥校验，返回 verdict(pass/warning/block)、conflicts、missing_attrs；字段缺失不猜值，仅 block 时禁止选型导出。"""
+    return run_compatibility_tool(items, requirement, engine=_get_engine(), source=source)
+
+
 @audited("query_hardware_sql")
 def query_hardware_sql(
     category: str | None = None, brand: str | None = None,
@@ -230,14 +244,18 @@ def query_hardware_sql(
     if engine is None:
         return {"status": "error", "message": "数据库连接未配置，无法查询硬件参数库"}
     metrics = checked["computed_metrics"]
-    camera = not category or "相机" in category or category.endswith("camera")
+    cat_norm = (category or "").strip().lower()
+    kw_norm = (keyword or "").strip().lower()
+    is_3d = "3d" in cat_norm or cat_norm in ("threelinescancamera", "threestructuredcamera", "线激光", "3d轮廓仪", "激光轮廓仪", "结构光相机")
+    is_linescan = requirement.scene_mode == "linescan" or any(k in cat_norm or k in kw_norm for k in ("linescan", "线扫", "线阵"))
+    camera = (not category or "相机" in category or cat_norm.endswith("camera")) and not is_3d
     if camera and requirement.locked_interface and interface and interface.lower() != requirement.locked_interface.lower():
         return {"status": "rejected", "message": "接口与锁定需求不符"}
     query = HardwareQuery(
         category=category or None,
         brand=brand,
         min_resolution_w=max(min_resolution_w or 0, metrics["required_pixels_x"]) if camera else min_resolution_w,
-        min_resolution_h=metrics.get("required_pixels_y") if camera else None,
+        min_resolution_h=metrics.get("required_pixels_y") if (camera and not is_linescan) else None,
         locked_w=requirement.locked_resolution_w if camera else None,
         locked_h=requirement.locked_resolution_h if camera else None,
         interface=interface or (requirement.locked_interface if camera else None) or None,
@@ -251,6 +269,12 @@ def query_hardware_sql(
     return payload
 
 
+@audited("search_image_assets")
+def search_image_assets(query: str, limit: int = 6) -> dict[str, Any]:
+    """按工业视觉型号、资料关键词、规格/切片/案例 ID 或原图 SHA-256 查已审核产品图、尺寸图、示意图及来源。仅用于查证，不能替代选型校验。"""
+    return match_images(_get_engine(), query, limit)
+
+
 @audited("search_knowledge_graph")
 def search_knowledge_graph(question: str, mode: str = "hybrid", top_k: int = 8) -> dict[str, Any]:
     """【仅限工业机器视觉知识检索】已知型号查参数、接口、规格，以及手册原文、案例和故障问答均用此工具。
@@ -260,7 +284,17 @@ def search_knowledge_graph(question: str, mode: str = "hybrid", top_k: int = 8) 
     在原问题末尾附加【规格ID=所选候选ID】重新调用，不能直接用澄清内容作答。
     跨调用按 document_id 和 revision 识别同一文档同一版本，evidence_id 仅区分出处。保留每处原文、位置和缺项提示，不猜版本。
     """
-    return retrieval_client.search(question, mode, top_k, policy=_ACTIVE.get(RETRIEVAL_POLICY))
+    policy = _ACTIVE.get(RETRIEVAL_POLICY)
+    result = retrieval_client.search(question, mode, top_k, policy=policy)
+    if policy is None and result.get("status") == "ok" and "retrieval_status" not in result:
+        if result.get("references") or os.getenv("DATABASE_URL"):
+            try:
+                images = match_images(_get_engine(), question, top_k, result.get("references") or [])
+                result.update(images=images["images"], image_status=images["status"])
+            except Exception:
+                # 旧版图文索引独立降级，保留已经验证的文本答复。
+                result.update(images=[], image_status="error")
+    return result
 
 
 def search_vision_images(request: ImageQuery | ImagePlan) -> ToolResult:
@@ -277,12 +311,16 @@ def search_vision_images(request: ImageQuery | ImagePlan) -> ToolResult:
 
 @audited("render_and_export_solution")
 def render_and_export_solution(solution: SolutionPayload | None = None, requirement: RequirementInput | None = None,
-                               selection_ref: str | None = None) -> dict[str, Any]:
-    """【仅限工业机器视觉方案书导出】组合方案只传 query_hardware_sql 返回的 selection_ref，不填 solution 和 requirement。仅当用户明确要求生成工业机器视觉检测/定位/识别方案书（包含硬件选型、BOM 或光学计算）时调用，且每轮对话最多调用 1 次。严禁在游戏/Three.js 3D 建模、通用 SVG/HTML 绘图、日常编程或闲聊中调用！"""
+                               selection_ref: str | None = None,
+                               formats: list[Literal["html","docx","xlsx","pptx"]] | None = None) -> dict[str, Any]:
+    """【仅限工业机器视觉方案书导出】组合方案传 query_hardware_sql 返回的 selection_ref 和所需 formats，不填 solution 和 requirement。仅当用户明确要求生成工业机器视觉检测/定位/识别方案书（包含硬件选型、BOM 或光学计算）时调用，且每轮对话最多调用 1 次。严禁在游戏/Three.js 3D 建模、通用 SVG/HTML 绘图、日常编程或闲聊中调用！"""
     if selection_ref is not None:
         if solution is not None or requirement is not None:
             return {"status":"rejected", "message":"组合方案由服务端复核生成，不接受手填清单"}
-        return export_selected(_get_engine(), _CURRENT_USER_EMAIL.get(), selection_ref)
+        try:
+            return export_selected(_get_engine(), _CURRENT_USER_EMAIL.get(), selection_ref, formats)
+        except ValueError:
+            return {"status": "invalid_formats", "message": "请确认所选导出格式和方案内容"}
     try:
         payload = SolutionPayload.model_validate(solution)
     except ValidationError as exc:
@@ -293,23 +331,30 @@ def render_and_export_solution(solution: SolutionPayload | None = None, requirem
     checked = check_requirement(requirement, payload, formal=bool(payload.selected_hardware or payload.bom))
     if checked["status"] != "ok":
         return checked
+    try:
+        compat = evaluate_payload_compatibility(payload, requirement, engine=_get_engine())
+    except CompatibilitySourceError as exc:
+        return {"status": "error", "message": f"兼容校验规则源不可用：{exc}"}
+    if not compat.allow_selection:
+        return {"status": "rejected", "message": block_message(compat), "compatibility": compat.to_dict()}
+    apply_compatibility_notes(payload, compat)
     if not _CURRENT_USER_EMAIL.get():
         return {"status": "rejected", "message": "请通过已验证的登录身份导出"}
     if _get_engine() is None:
         return {"status": "error", "message": "未配置审计数据库，无法授权下载"}
-    return render_solution(payload)
+    try:
+        return {**render_solution(payload, formats=formats), "compatibility": compat.to_dict()}
+    except ValueError as exc:
+        return {"status": "invalid_formats", "message": str(exc)}
 
 
 async def _health() -> dict[str, Any]:
-    engine = _get_engine()
-    database_ok = False
-    if engine is not None:
-        try:
-            with engine.connect() as conn:
-                conn.execute(text("SELECT 1"))
-            database_ok = True
-        except Exception:  # noqa: BLE001 - 健康检查返回可读状态
-            database_ok = False
+    try:
+        with _get_engine().connect() as conn:
+            conn.execute(text("SELECT 1"))
+        database_ok = True
+    except Exception:  # noqa: BLE001 - 健康检查返回可读状态
+        database_ok = False
     return {"status": "ok", "service": "vision-kb-mcp", "database_ok": database_ok}
 
 
@@ -324,14 +369,19 @@ async def _mcp_api_key_guard(request: Request, call_next: Callable[..., Any]) ->
         if not is_mcp_authorized(request, expected_key):
             return JSONResponse(status_code=401, content={"detail": "MCP API Key 缺失或无效"})
     user_email = trusted_email(request) if is_mcp_path else ""
+    user_role = resolve_mcp_role(request, user_email) if is_mcp_path else "USER"
+    token_role = _CURRENT_USER_ROLE.set(user_role)
     token = _CURRENT_USER_EMAIL.set(user_email)
+    trace = TRACE.set(request_trace(request) if user_email else None)
     branch = native_review.REQUEST.set(request if is_mcp_path else None)
     active = _ACTIVE.set(request.app.state.retrieval_policy)
     try:
         return await call_next(request)
     finally:
+        _CURRENT_USER_ROLE.reset(token_role)
         native_review.REQUEST.reset(branch)
         _ACTIVE.reset(active)
+        TRACE.reset(trace)
         _CURRENT_USER_EMAIL.reset(token)
 
 
@@ -350,8 +400,8 @@ def download_export(filename: str, user: Principal = Depends(current_user)) -> F
 
 def _application(mcp: FastMCP, policy: retrieval_client.IdentityPolicy | None) -> FastAPI:
     # 注册表与授权策略同属一个应用，发布工厂不得改变默认入口的能力。
-    for tool in (evaluate_requirement_feasibility, calc_vision_formula, query_hardware_sql,
-                 search_knowledge_graph, render_and_export_solution):
+    for tool in (evaluate_requirement_feasibility, calc_vision_formula, check_compatibility, query_hardware_sql,
+                 search_knowledge_graph, search_image_assets, render_and_export_solution):
         if policy is not None and tool is search_knowledge_graph:
             description = f"{tool.__doc__}\n同时要图时另调 search_vision_images。"
             mcp.tool(description=description)(tool)
@@ -359,6 +409,8 @@ def _application(mcp: FastMCP, policy: retrieval_client.IdentityPolicy | None) -
             mcp.tool()(tool)
     if policy is not None:
         mcp.tool(output_schema=ImageResult.model_json_schema())(search_vision_images)
+    api_routes = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    register_extra_tools_and_routes(mcp, api_routes, audited, _get_engine, _CURRENT_USER_ROLE)
     transport = mcp.http_app(path="/mcp", transport="streamable-http", stateless_http=True)
     api = FastAPI(title="Vision KB MCP Server", lifespan=transport.lifespan)
     api.state.retrieval_policy = policy
@@ -370,6 +422,8 @@ def _application(mcp: FastMCP, policy: retrieval_client.IdentityPolicy | None) -
         allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
     api.add_api_route("/health", _health, methods=["GET"])
     api.include_router(vision_v1_router)
+    api.include_router(image_router(_get_engine))
+    api.include_router(api_routes.router)
     api.add_api_route("/exports/{filename}", download_export, methods=["GET"])
     api.mount("/", transport)
     return api

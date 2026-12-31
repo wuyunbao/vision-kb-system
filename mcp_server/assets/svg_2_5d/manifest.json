@@ -1,18 +1,588 @@
 {
-  "version": "1.0",
-  "description": "机器视觉 2.5D（等轴测 Isometric）离线矢量元件库清单，供 mcp_server/svg_diagrams.py 组合拼装整体布局图与光路图",
-  "categories": ["cameras", "lenses", "lights", "mechanics", "workpieces"],
+  "version": "2.0",
+  "description": "机器视觉 2.5D 等轴测离线矢量元件库清单：相机/镜头/光源/机构/工件，供 scene_layout.py 与小程序/HTML 复用（全部内联 SVG，无外网依赖）",
+  "categories": [
+    "cameras",
+    "lenses",
+    "lights",
+    "mechanics",
+    "workpieces"
+  ],
+  "coordinate_system": "局部等轴测坐标，原点为元件底面中心；anchors 为元件局部坐标，供定位与连线",
   "assets": [
     {
-      "id": "area_camera_iso",
-      "name": "2.5D 面阵工业相机（示例元件）",
-      "category": "cameras",
-      "file": "cameras/area_camera_iso.svg",
-      "viewBox": "0 0 120 100",
+      "id": "workpiece_flat_plate",
+      "name": "平面板件/PCB",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_flat_plate.svg",
+      "viewBox": "-100 -110 200 210",
       "anchors": {
-        "lens_mount": [60, 86],
-        "cable_port": [60, 14]
-      }
+        "center": [
+          0,
+          0
+        ],
+        "top": [
+          0,
+          -12
+        ]
+      },
+      "tags": [
+        "flat",
+        "pcb",
+        "sheet"
+      ],
+      "description": "平面板材、PCB、盖板类工件"
+    },
+    {
+      "id": "workpiece_cylinder_shaft",
+      "name": "轴棒/圆柱件",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_cylinder_shaft.svg",
+      "viewBox": "-100 -110 200 210",
+      "anchors": {
+        "center": [
+          0,
+          -14
+        ],
+        "axis_left": [
+          -38,
+          -14
+        ],
+        "axis_right": [
+          38,
+          -14
+        ]
+      },
+      "tags": [
+        "shaft",
+        "cylinder",
+        "rotary"
+      ],
+      "description": "轴棒、圆柱、轴套类工件（旋转线扫常用）"
+    },
+    {
+      "id": "workpiece_disc_ring",
+      "name": "盘环/刹车盘",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_disc_ring.svg",
+      "viewBox": "-100 -110 200 210",
+      "anchors": {
+        "center": [
+          0,
+          -12
+        ],
+        "hole": [
+          0,
+          -12
+        ]
+      },
+      "tags": [
+        "disc",
+        "ring",
+        "brake"
+      ],
+      "description": "刹车盘、垫片、法兰环类工件"
+    },
+    {
+      "id": "workpiece_box_pallet",
+      "name": "纸箱/托盘垛",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_box_pallet.svg",
+      "viewBox": "-100 -110 200 210",
+      "anchors": {
+        "center": [
+          0,
+          -16
+        ],
+        "top": [
+          0,
+          -54
+        ]
+      },
+      "tags": [
+        "carton",
+        "pallet",
+        "depalletize"
+      ],
+      "description": "纸箱、麻袋、托盘垛类工件（3D 拆垛常用）"
+    },
+    {
+      "id": "workpiece_bin_parts",
+      "name": "深筐散乱件",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_bin_parts.svg",
+      "viewBox": "-100 -110 200 210",
+      "anchors": {
+        "center": [
+          0,
+          -14
+        ],
+        "top": [
+          0,
+          -42
+        ]
+      },
+      "tags": [
+        "bin",
+        "random",
+        "basket"
+      ],
+      "description": "深筐/料框散乱堆叠工件（3D 抓取常用）"
+    },
+    {
+      "id": "workpiece_film_web",
+      "name": "薄膜/卷材幅面",
+      "category": "workpieces",
+      "file": "workpieces/workpiece_film_web.svg",
+      "viewBox": "-100 -110 200 210",
+      "anchors": {
+        "center": [
+          0,
+          -6
+        ],
+        "left": [
+          -64,
+          -6
+        ],
+        "right": [
+          64,
+          -6
+        ]
+      },
+      "tags": [
+        "film",
+        "web",
+        "roll"
+      ],
+      "description": "薄膜、卷材、织物连续幅面类工件"
+    },
+    {
+      "id": "camera_area_2d_iso",
+      "name": "2.5D 面阵工业相机",
+      "category": "cameras",
+      "file": "cameras/camera_area_2d_iso.svg",
+      "viewBox": "-50 -50 100 100",
+      "anchors": {
+        "lens_mount": [
+          0,
+          0
+        ],
+        "cable_port": [
+          0,
+          -28
+        ]
+      },
+      "tags": [
+        "area",
+        "2d",
+        "gige"
+      ],
+      "description": "面阵工业相机（GigE/USB3/5GigE）"
+    },
+    {
+      "id": "camera_linescan_iso",
+      "name": "2.5D 线阵工业相机",
+      "category": "cameras",
+      "file": "cameras/camera_linescan_iso.svg",
+      "viewBox": "-56 -46 112 100",
+      "anchors": {
+        "lens_mount": [
+          0,
+          0
+        ],
+        "cable_port": [
+          0,
+          -24
+        ]
+      },
+      "tags": [
+        "linescan",
+        "line_scan",
+        "tdi"
+      ],
+      "description": "线阵/旋转线扫相机"
+    },
+    {
+      "id": "camera_structured_3d_iso",
+      "name": "2.5D 结构光 3D 相机",
+      "category": "cameras",
+      "file": "cameras/camera_structured_3d_iso.svg",
+      "viewBox": "-64 -46 128 110",
+      "anchors": {
+        "lens_mount": [
+          0,
+          0
+        ],
+        "projector": [
+          -18,
+          0
+        ],
+        "cable_port": [
+          0,
+          -22
+        ]
+      },
+      "tags": [
+        "3d",
+        "structured",
+        "projector"
+      ],
+      "description": "结构光 3D 相机（含投影模块）"
+    },
+    {
+      "id": "camera_laser_3d_iso",
+      "name": "2.5D 线激光轮廓相机",
+      "category": "cameras",
+      "file": "cameras/camera_laser_3d_iso.svg",
+      "viewBox": "-56 -46 112 100",
+      "anchors": {
+        "lens_mount": [
+          0,
+          0
+        ],
+        "laser_line": [
+          0,
+          0
+        ],
+        "cable_port": [
+          0,
+          -24
+        ]
+      },
+      "tags": [
+        "laser",
+        "3d",
+        "profile"
+      ],
+      "description": "线激光三角测量 3D 轮廓相机"
+    },
+    {
+      "id": "camera_codereader_iso",
+      "name": "2.5D 固定式读码器",
+      "category": "cameras",
+      "file": "cameras/camera_codereader_iso.svg",
+      "viewBox": "-46 -46 92 100",
+      "anchors": {
+        "lens_mount": [
+          0,
+          0
+        ],
+        "cable_port": [
+          0,
+          -24
+        ]
+      },
+      "tags": [
+        "code",
+        "reader",
+        "dpm"
+      ],
+      "description": "固定式条码/二维码读码器"
+    },
+    {
+      "id": "lens_fa_iso",
+      "name": "2.5D FA 定焦镜头",
+      "category": "lenses",
+      "file": "lenses/lens_fa_iso.svg",
+      "viewBox": "-40 -60 80 90",
+      "anchors": {
+        "mount": [
+          0,
+          4
+        ],
+        "front": [
+          0,
+          -22
+        ]
+      },
+      "tags": [
+        "fa",
+        "c_mount",
+        "fixed"
+      ],
+      "description": "FA 定焦工业镜头（C/CS 接口）"
+    },
+    {
+      "id": "lens_telecentric_iso",
+      "name": "2.5D 双远心镜头",
+      "category": "lenses",
+      "file": "lenses/lens_telecentric_iso.svg",
+      "viewBox": "-48 -70 96 110",
+      "anchors": {
+        "mount": [
+          0,
+          4
+        ],
+        "front": [
+          0,
+          -34
+        ]
+      },
+      "tags": [
+        "telecentric",
+        "bi_telecentric"
+      ],
+      "description": "双远心镜头（低畸变/恒定倍率）"
+    },
+    {
+      "id": "lens_linescan_iso",
+      "name": "2.5D 线扫镜头",
+      "category": "lenses",
+      "file": "lenses/lens_linescan_iso.svg",
+      "viewBox": "-40 -52 80 90",
+      "anchors": {
+        "mount": [
+          0,
+          4
+        ],
+        "front": [
+          0,
+          -18
+        ]
+      },
+      "tags": [
+        "linescan",
+        "line_scan"
+      ],
+      "description": "线阵/线扫专用镜头"
+    },
+    {
+      "id": "light_ring_iso",
+      "name": "2.5D 环形明场光源",
+      "category": "lights",
+      "file": "lights/light_ring_iso.svg",
+      "viewBox": "-48 -36 96 96",
+      "anchors": {
+        "center": [
+          0,
+          0
+        ],
+        "beam_end": [
+          0,
+          34
+        ]
+      },
+      "tags": [
+        "ring",
+        "brightfield"
+      ],
+      "description": "环形明场光源（表面外观/字符检测）"
+    },
+    {
+      "id": "light_darkfield_bar_iso",
+      "name": "2.5D 低角度暗场条形光源",
+      "category": "lights",
+      "file": "lights/light_darkfield_bar_iso.svg",
+      "viewBox": "-64 -24 128 80",
+      "anchors": {
+        "left_emitter": [
+          -22,
+          4
+        ],
+        "right_emitter": [
+          22,
+          4
+        ],
+        "center": [
+          0,
+          12
+        ]
+      },
+      "tags": [
+        "darkfield",
+        "low_angle",
+        "bar"
+      ],
+      "description": "低角度暗场条形光源（划痕/边缘/凹凸缺陷）"
+    },
+    {
+      "id": "light_coaxial_iso",
+      "name": "2.5D 同轴光源",
+      "category": "lights",
+      "file": "lights/light_coaxial_iso.svg",
+      "viewBox": "-50 -50 100 110",
+      "anchors": {
+        "center": [
+          0,
+          0
+        ],
+        "port": [
+          20,
+          -12
+        ],
+        "beam_end": [
+          0,
+          34
+        ]
+      },
+      "tags": [
+        "coaxial",
+        "specular"
+      ],
+      "description": "同轴光源（高反光镜面/平面字符）"
+    },
+    {
+      "id": "light_backlight_iso",
+      "name": "2.5D 平行背光源",
+      "category": "lights",
+      "file": "lights/light_backlight_iso.svg",
+      "viewBox": "-60 -60 120 100",
+      "anchors": {
+        "center": [
+          0,
+          0
+        ],
+        "beam_end": [
+          0,
+          -46
+        ]
+      },
+      "tags": [
+        "backlight",
+        "parallel",
+        "telecentric"
+      ],
+      "description": "平行背光源（轮廓/尺寸测量/远心照明）"
+    },
+    {
+      "id": "light_dome_iso",
+      "name": "2.5D 穹顶光源",
+      "category": "lights",
+      "file": "lights/light_dome_iso.svg",
+      "viewBox": "-48 -40 96 80",
+      "anchors": {
+        "center": [
+          0,
+          0
+        ],
+        "beam_end": [
+          0,
+          26
+        ]
+      },
+      "tags": [
+        "dome",
+        "diffuse"
+      ],
+      "description": "穹顶漫反射光源（曲面/高反光/复杂纹理）"
+    },
+    {
+      "id": "light_line_iso",
+      "name": "2.5D 高亮线光源",
+      "category": "lights",
+      "file": "lights/light_line_iso.svg",
+      "viewBox": "-56 -24 112 86",
+      "anchors": {
+        "center": [
+          0,
+          2
+        ],
+        "beam_end": [
+          0,
+          40
+        ]
+      },
+      "tags": [
+        "line_light",
+        "linescan"
+      ],
+      "description": "高亮度线光源（线扫/卷材连续检测）"
+    },
+    {
+      "id": "mount_gantry_iso",
+      "name": "2.5D 龙门支架",
+      "category": "mechanics",
+      "file": "mechanics/mount_gantry_iso.svg",
+      "viewBox": "-52 -100 104 130",
+      "anchors": {
+        "base": [
+          0,
+          12
+        ],
+        "camera_mount": [
+          0,
+          -40
+        ]
+      },
+      "tags": [
+        "gantry",
+        "overhead",
+        "bracket"
+      ],
+      "description": "顶置龙门/立柱支架"
+    },
+    {
+      "id": "mount_rotary_axis_iso",
+      "name": "2.5D 旋转轴卡盘",
+      "category": "mechanics",
+      "file": "mechanics/mount_rotary_axis_iso.svg",
+      "viewBox": "-64 -56 128 100",
+      "anchors": {
+        "chuck_top": [
+          0,
+          -32
+        ],
+        "axis": [
+          0,
+          -32
+        ]
+      },
+      "tags": [
+        "rotary",
+        "chuck",
+        "shaft"
+      ],
+      "description": "旋转轴卡盘/分度盘（轴棒旋转线扫）"
+    },
+    {
+      "id": "mount_robot_arm_iso",
+      "name": "2.5D 机械臂（眼在手外）",
+      "category": "mechanics",
+      "file": "mechanics/mount_robot_arm_iso.svg",
+      "viewBox": "-60 -70 120 110",
+      "anchors": {
+        "base": [
+          0,
+          14
+        ],
+        "flange": [
+          -2,
+          -40
+        ]
+      },
+      "tags": [
+        "robot",
+        "arm",
+        "eye_to_hand"
+      ],
+      "description": "机械臂安装（眼在手外/3D 拆垛）"
+    },
+    {
+      "id": "conveyor_belt_iso",
+      "name": "2.5D 输送带",
+      "category": "mechanics",
+      "file": "mechanics/conveyor_belt_iso.svg",
+      "viewBox": "-90 -30 180 70",
+      "anchors": {
+        "center": [
+          0,
+          0
+        ],
+        "inlet": [
+          -52,
+          12
+        ],
+        "outlet": [
+          52,
+          12
+        ]
+      },
+      "tags": [
+        "conveyor",
+        "belt",
+        "transport"
+      ],
+      "description": "输送带/流水线（上料→检测→下料）"
     }
   ]
 }

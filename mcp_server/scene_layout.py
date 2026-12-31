@@ -10,9 +10,40 @@ from __future__ import annotations
 
 import html
 from scene_spec import SceneSpec, StationSpec, infer_scene_spec_from_payload
+from svg_assets import AssetLibraryError, inline_asset
+from svg_primitives import FONT_FAMILY
 
 COS30 = 0.8660254
 SIN30 = 0.5
+
+# 工件类型 → 素材库元件 id（素材库统一维护造型，scene_layout 只负责摆位与光路）
+WORKPIECE_ASSETS = {
+    "flat_plate": "workpiece_flat_plate",
+    "cylinder_shaft": "workpiece_cylinder_shaft",
+    "disc_ring": "workpiece_disc_ring",
+    "box_pallet": "workpiece_box_pallet",
+    "bin_parts": "workpiece_bin_parts",
+    "film_web": "workpiece_film_web",
+}
+CAMERA_ASSETS = {
+    "area_2d": "camera_area_2d_iso",
+    "linescan": "camera_linescan_iso",
+    "structured_3d": "camera_structured_3d_iso",
+    "laser_3d": "camera_laser_3d_iso",
+    "codereader": "camera_codereader_iso",
+}
+LENS_ASSETS = {"fa": "lens_fa_iso", "telecentric": "lens_telecentric_iso", "linescan": "lens_linescan_iso"}
+LENS_HEIGHTS = {"telecentric": 34.0, "fa": 22.0, "linescan": 20.0}
+# 光源元件 id → (安装高度 z、缩放比例)，元件自带光束多边形
+LIGHT_PLACEMENT = {
+    "brightfield_ring": ("light_ring_iso", 62.0, 1.0),
+    "darkfield_strip": ("light_darkfield_bar_iso", 26.0, 0.92),
+    "coaxial": ("light_coaxial_iso", 86.0, 0.9),
+    "backlight": ("light_backlight_iso", -2.0, 0.86),
+    "dome": ("light_dome_iso", 48.0, 1.0),
+    "line_light": ("light_line_iso", 96.0, 0.9),
+}
+CONVEYOR_WORKPIECES = ("flat_plate", "disc_ring")
 
 
 def _esc(text: str, max_len: int = 28) -> str:
@@ -61,68 +92,50 @@ def _iso_box(
 
 
 def _draw_workpiece(ox: float, oy: float, kind: str) -> str:
-    """绘制 6 类典型工业工件的 2.5D 立体模型。"""
-    if kind == "cylinder_shaft":
-        cx1, cy1 = _iso(ox, oy, -38, 0, 14)
-        cx2, cy2 = _iso(ox, oy, 38, 0, 14)
-        return (
-            _iso_box(ox, oy, -52, -26, 0, 104, 52, 8, "#cbd5e1", "#94a3b8", "#64748b")
-            + f'<line x1="{cx1:.1f}" y1="{cy1:.1f}" x2="{cx2:.1f}" y2="{cy2:.1f}" '
-            f'stroke="#64748b" stroke-width="22" stroke-linecap="round"/>'
-            + f'<line x1="{cx1:.1f}" y1="{cy1 - 3:.1f}" x2="{cx2:.1f}" y2="{cy2 - 3:.1f}" '
-            f'stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/>'
-            + f'<ellipse cx="{cx2:.1f}" cy="{cy2:.1f}" rx="8" ry="11" fill="#94a3b8" stroke="#334e68"/>'
-        )
-    if kind == "disc_ring":
-        cx, cy = _iso(ox, oy, 0, 0, 12)
-        return (
-            f'<ellipse cx="{cx:.1f}" cy="{cy + 6:.1f}" rx="40" ry="20" fill="#64748b" stroke="#334e68"/>'
-            + f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="40" ry="20" fill="#cbd5e1" stroke="#334e68"/>'
-            + f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="15" ry="7.5" fill="#475569" stroke="#334e68"/>'
-        )
-    if kind == "box_pallet":
-        return (
-            _iso_box(ox, oy, -48, -36, 0, 96, 72, 10, "#d6b28d", "#b5895a", "#8f653b", "#6b4423")
-            + _iso_box(ox, oy, -38, -28, 10, 36, 26, 22, "#f3d5a5", "#deb274", "#c49250", "#7c5329")
-            + _iso_box(ox, oy, 2, -28, 10, 36, 26, 22, "#f3d5a5", "#deb274", "#c49250", "#7c5329")
-            + _iso_box(ox, oy, -18, 2, 10, 38, 26, 22, "#f3d5a5", "#deb274", "#c49250", "#7c5329")
-        )
-    if kind == "bin_parts":
-        return (
-            _iso_box(ox, oy, -44, -32, 0, 88, 64, 28, "#bfdbfe", "#60a5fa", "#3b82f6", "#1d4ed8")
-            + _iso_box(ox, oy, -32, -20, 10, 22, 18, 12, "#94a3b8", "#64748b", "#475569")
-            + _iso_box(ox, oy, 4, -14, 12, 24, 18, 12, "#cbd5e1", "#94a3b8", "#64748b")
-        )
-    if kind == "film_web":
-        return _iso_box(ox, oy, -64, -34, 4, 128, 68, 3, "#e0f2fe", "#bae6fd", "#7dd3fc", "#0284c7")
-    return _iso_box(ox, oy, -36, -26, 2, 72, 52, 10, "#cbd5e1", "#94a3b8", "#64748b")
+    """绘制 6 类典型工业工件：优先复用 assets/svg_2_5d 素材库元件，缺失时回退平面板件。"""
+    asset_id = WORKPIECE_ASSETS.get(kind, WORKPIECE_ASSETS["flat_plate"])
+    try:
+        return inline_asset(asset_id, ox, oy)
+    except AssetLibraryError:
+        return inline_asset(WORKPIECE_ASSETS["flat_plate"], ox, oy)
+
+
+def _try_asset(asset_id: str, x: float, y: float, scale: float = 1.0) -> str:
+    """按需放置素材库元件；元件缺失时返回空串，由调用方决定回退绘制。"""
+    try:
+        return inline_asset(asset_id, x, y, scale=scale)
+    except AssetLibraryError:
+        return ""
+
+
+def _draw_fov_zone(ox: float, oy: float, st: StationSpec) -> str:
+    """在工件平面叠加 FOV 视野框与尺寸标注（虚线框，避免遮挡光路锥）。"""
+    half_x, half_y = 46.0, 34.0
+    corners = [
+        _iso(ox, oy, -half_x, -half_y, 13),
+        _iso(ox, oy, half_x, -half_y, 13),
+        _iso(ox, oy, half_x, half_y, 13),
+        _iso(ox, oy, -half_x, half_y, 13),
+    ]
+    label_pt = _iso(ox, oy, -half_x, half_y, 13)
+    label = st.fov_text or "FOV 待标定"
+    return (
+        f'<polygon points="{_pts(corners)}" fill="none" stroke="#2563eb" stroke-width="1.1" stroke-dasharray="5 3"/>'
+        f'<text x="{label_pt[0] - 6:.1f}" y="{label_pt[1] + 8:.1f}" font-size="10" fill="#1d4ed8" text-anchor="end">FOV {_esc(label, 14)}</text>'
+    )
 
 
 def _draw_lighting(ox: float, oy: float, kind: str) -> str:
-    """按打光方式动态绘制 2.5D 光源与光束。"""
+    """按打光方式复用素材库光源元件（自带光束）；3D 结构光/线激光与缺失元件走参数化回退。"""
     if kind == "none":
         return ""
-    if kind == "backlight":
-        b = _iso_box(ox, oy, -48, -34, -12, 96, 68, 10, "#ecfeff", "#a5f3fc", "#67e8f9", "#0891b2")
-        p1, p2 = _iso(ox, oy, -34, -22, -2), _iso(ox, oy, 34, 22, -2)
-        p3, p4 = _iso(ox, oy, -14, -10, 118), _iso(ox, oy, 14, 10, 118)
-        return b + f'<polygon points="{_pts([p1, p2, p4, p3])}" fill="#22d3ee" fill-opacity="0.16"/>'
-    if kind == "darkfield_strip":
-        l1 = _iso_box(ox, oy, -62, -24, 26, 12, 48, 12, "#fef3c7", "#fcd34d", "#f59e0b", "#b45309")
-        l2 = _iso_box(ox, oy, 50, -24, 26, 12, 48, 12, "#fef3c7", "#fcd34d", "#f59e0b", "#b45309")
-        a1, a2 = _iso(ox, oy, -50, 0, 30), _iso(ox, oy, 0, 0, 12)
-        b1, b2 = _iso(ox, oy, 50, 0, 30), _iso(ox, oy, 0, 0, 12)
-        rays = (
-            f'<line x1="{a1[0]:.1f}" y1="{a1[1]:.1f}" x2="{a2[0]:.1f}" y2="{a2[1]:.1f}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3"/>'
-            f'<line x1="{b1[0]:.1f}" y1="{b1[1]:.1f}" x2="{b2[0]:.1f}" y2="{b2[1]:.1f}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3"/>'
-        )
-        return l1 + l2 + rays
-    if kind == "coaxial":
-        cube = _iso_box(ox, oy, -18, -18, 72, 36, 36, 26, "#fef9c3", "#fde047", "#eab308", "#a16207")
-        side = _iso_box(ox, oy, 18, -12, 76, 24, 24, 16, "#fde68a", "#fbbf24", "#d97706", "#92400e")
-        c1, c2 = _iso(ox, oy, -14, 0, 72), _iso(ox, oy, 14, 0, 72)
-        w1, w2 = _iso(ox, oy, -26, 0, 12), _iso(ox, oy, 26, 0, 12)
-        return cube + side + f'<polygon points="{_pts([c1, c2, w2, w1])}" fill="#facc15" fill-opacity="0.22"/>'
+    placement = LIGHT_PLACEMENT.get(kind)
+    if placement is not None:
+        asset_id, z, scale = placement
+        px, py = _iso(ox, oy, 0, 0, z)
+        svg = _try_asset(asset_id, px, py, scale)
+        if svg:
+            return svg
     if kind in ("laser_3d", "line_light"):
         bar = _iso_box(ox, oy, -44, 26, 86, 88, 12, 12, "#dbeafe", "#60a5fa", "#2563eb", "#1d4ed8")
         t1, t2 = _iso(ox, oy, -38, 30, 86), _iso(ox, oy, 38, 30, 86)
@@ -147,44 +160,54 @@ def _draw_lighting(ox: float, oy: float, kind: str) -> str:
 
 
 def _draw_camera_unit(ox: float, oy: float, st: StationSpec) -> str:
-    """绘制 2.5D 相机机身、镜头与视野光锥。"""
+    """绘制 2.5D 相机、镜头、视野光锥与安装机构：优先复用素材库元件，缺失时回退参数化造型。"""
     parts: list[str] = []
-    # 视场光锥
     top_pt = _iso(ox, oy, 0, 0, 118)
-    f1 = _iso(ox, oy, -34, -22, 12)
-    f2 = _iso(ox, oy, 34, -22, 12)
-    f3 = _iso(ox, oy, 34, 22, 12)
-    f4 = _iso(ox, oy, -34, 22, 12)
+    f1, f2 = _iso(ox, oy, -34, -22, 12), _iso(ox, oy, 34, -22, 12)
+    f3, f4 = _iso(ox, oy, 34, 22, 12), _iso(ox, oy, -34, 22, 12)
     parts.append(
         f'<polygon points="{_pts([top_pt, f1, f4])}" fill="#3b82f6" fill-opacity="0.08"/>'
         f'<polygon points="{_pts([top_pt, f4, f3])}" fill="#3b82f6" fill-opacity="0.12"/>'
         f'<polygon points="{_pts([f1, f2, f3, f4])}" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 3"/>'
     )
-    # 镜头
+    lens_h = 10.0
     if st.lens_type != "none":
-        lens_h = 34 if st.lens_type == "telecentric" else 20
-        parts.append(_iso_box(ox, oy, -10, -10, 118, 20, 20, lens_h, "#94a3b8", "#64748b", "#475569"))
-        cam_z = 118 + lens_h
-    else:
-        cam_z = 128
-
-    # 相机机身（按 3D/线阵/面阵区分宽扁造型）
-    if st.camera_type == "structured_3d":
+        lens_h = LENS_HEIGHTS.get(st.lens_type, 20.0)
+        bottom_y = _iso(ox, oy, 0, 0, 118)[1]
+        lens_scale = 0.85 if st.lens_type == "telecentric" else 0.8
+        lens_svg = _try_asset(LENS_ASSETS.get(st.lens_type, "lens_fa_iso"), ox, bottom_y - 4 * lens_scale, lens_scale)
+        parts.append(lens_svg or _iso_box(ox, oy, -10, -10, 118, 20, 20, lens_h, "#94a3b8", "#64748b", "#475569"))
+    cam_z = 118 + lens_h
+    mount_pt = _iso(ox, oy, 0, 0, cam_z)
+    cam_svg = _try_asset(CAMERA_ASSETS.get(st.camera_type, "camera_area_2d_iso"), mount_pt[0], mount_pt[1], 0.9)
+    if cam_svg:
+        parts.append(cam_svg)
+    elif st.camera_type == "structured_3d":
         parts.append(_iso_box(ox, oy, -34, -14, cam_z, 68, 28, 22, "#93c5fd", "#3b82f6", "#1d4ed8", "#1e3a8a"))
     elif st.camera_type in ("linescan", "laser_3d"):
         parts.append(_iso_box(ox, oy, -24, -14, cam_z, 48, 28, 24, "#a5b4fc", "#6366f1", "#4338ca", "#312e81"))
     else:
         parts.append(_iso_box(ox, oy, -18, -16, cam_z, 36, 32, 28, "#bfdbfe", "#3b82f6", "#2563eb", "#1e3a8a"))
 
-    # 龙门支架 / 机械臂标识
     if st.mount == "eye_to_hand_robot":
-        rx, ry = _iso(ox, oy, 54, -20, 40)
-        parts.append(f'<text x="{rx:.1f}" y="{ry:.1f}" font-size="10" fill="#475569">眼在手外(机械臂)</text>')
+        robot = _try_asset("mount_robot_arm_iso", ox + 128, oy + 6, 0.82)
+        if robot:
+            parts.append(robot)
+        parts.append(f'<text x="{ox + 104:.1f}" y="{oy - 46:.1f}" font-size="10" fill="#475569">眼在手外(机械臂)</text>')
+    elif st.mount == "rotary_axis":
+        parts.append(_try_asset("mount_rotary_axis_iso", ox, oy + 4, 0.9))
+        parts.append(f'<text x="{ox - 132:.1f}" y="{oy + 16:.1f}" font-size="10" fill="#0f766e">旋转轴 / 分度盘</text>')
+    elif st.mount == "side_angle":
+        parts.append(_iso_box(ox, oy, 42, -12, 0, 12, 12, cam_z + 18, "#e2e8f0", "#cbd5e1", "#94a3b8"))
+        parts.append(_iso_box(ox, oy, 30, -12, cam_z + 12, 24, 12, 8, "#e2e8f0", "#cbd5e1", "#94a3b8"))
+        parts.append(f'<text x="{ox - 132:.1f}" y="{oy + 16:.1f}" font-size="10" fill="#475569">侧向安装</text>')
     else:
-        parts.append(_iso_box(ox, oy, -6, -54, 0, 12, 12, cam_z + 30, "#e2e8f0", "#cbd5e1", "#94a3b8"))
-        parts.append(_iso_box(ox, oy, -6, -54, cam_z + 24, 12, 54, 8, "#e2e8f0", "#cbd5e1", "#94a3b8"))
+        gantry = _try_asset("mount_gantry_iso", ox - 68, oy - 2, 1.0)
+        parts.append(gantry or (
+            _iso_box(ox, oy, -6, -54, 0, 12, 12, cam_z + 30, "#e2e8f0", "#cbd5e1", "#94a3b8")
+            + _iso_box(ox, oy, -6, -54, cam_z + 24, 12, 54, 8, "#e2e8f0", "#cbd5e1", "#94a3b8")
+        ))
 
-    # WD 垂直标尺
     wd_top = _iso(ox, oy, 58, 0, 118)
     wd_bot = _iso(ox, oy, 58, 0, 12)
     wd_label = f"WD={st.wd_mm:g}mm" if st.wd_mm is not None else "WD 待定"
@@ -206,7 +229,7 @@ def render_25d_layout_svg(spec: SceneSpec) -> str:
     height = 380
 
     elems: list[str] = [
-        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img" aria-label="{_esc(spec.title, 40)}">',
+        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" font-family="{FONT_FAMILY}" role="img" aria-label="{_esc(spec.title, 40)}">',
         '<defs><marker id="iso-arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">'
         '<path d="M0,0 L6,3 L0,6 z" fill="#0f766e"/></marker></defs>',
         f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="#f8fafc" stroke="#cbd5e1"/>',
@@ -216,10 +239,15 @@ def render_25d_layout_svg(spec: SceneSpec) -> str:
     for idx, st in enumerate(stations):
         ox = 20 + col_w * idx + col_w * 0.46
         oy = 278.0
-        # 工位底板（输送台/检测台）
-        elems.append(_iso_box(ox, oy, -72, -52, -16, 144, 104, 16, "#e2e8f0", "#cbd5e1", "#94a3b8", "#64748b"))
+        # 工位底板（输送带元件 / 通用检测台）与背光源需先于工件绘制，避免遮挡
+        base_svg = _try_asset("conveyor_belt_iso", ox, oy + 2, 0.92) if st.workpiece in CONVEYOR_WORKPIECES else ""
+        elems.append(base_svg or _iso_box(ox, oy, -72, -52, -16, 144, 104, 16, "#e2e8f0", "#cbd5e1", "#94a3b8", "#64748b"))
+        if st.lighting == "backlight":
+            elems.append(_draw_lighting(ox, oy, st.lighting))
         elems.append(_draw_workpiece(ox, oy, st.workpiece))
-        elems.append(_draw_lighting(ox, oy, st.lighting))
+        elems.append(_draw_fov_zone(ox, oy, st))
+        if st.lighting != "backlight":
+            elems.append(_draw_lighting(ox, oy, st.lighting))
         elems.append(_draw_camera_unit(ox, oy, st))
 
         # 工位文字标注卡片
@@ -243,7 +271,7 @@ def render_hardware_topology_svg(spec: SceneSpec) -> str:
     width = 900
 
     elems: list[str] = [
-        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img" aria-label="系统硬件配置连接拓扑图">',
+        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" font-family="{FONT_FAMILY}" role="img" aria-label="系统硬件配置连接拓扑图">',
         '<defs><marker id="topo-arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">'
         '<path d="M0,0 L6,3 L0,6 z" fill="#475569"/></marker></defs>',
         f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="#fbfdff" stroke="#cbd5e1"/>',
@@ -310,7 +338,7 @@ def render_workflow_svg(steps: list[str] | None = None) -> str:
     height = 170
 
     elems: list[str] = [
-        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" role="img" aria-label="视觉工作流程图">',
+        f'<svg viewBox="0 0 {width} {height}" width="100%" height="{height}" font-family="{FONT_FAMILY}" role="img" aria-label="视觉工作流程图">',
         '<defs><marker id="wf-arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">'
         '<path d="M0,0 L6,3 L0,6 z" fill="#2563eb"/></marker></defs>',
         f'<rect x="0" y="0" width="{width}" height="{height}" rx="8" fill="#fbfdff" stroke="#cbd5e1"/>',

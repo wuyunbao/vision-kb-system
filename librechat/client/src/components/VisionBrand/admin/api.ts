@@ -116,6 +116,115 @@ export interface KbUploadResult {
   message: string;
 }
 
+export interface CatalogSummaryData {
+  schema_ready: boolean;
+  counts: {
+    products_total: number;
+    variants_total: number;
+    published_total: number;
+    dimensions_total: number;
+    accessories_total: number;
+    rules_total: number;
+    brands_total: number;
+    categories_total: number;
+  };
+  brands: Array<{ brand_id: string; name: string; count: number }>;
+  categories: Array<{
+    category_id: string;
+    family: string;
+    family_label: string;
+    name_zh: string;
+    count: number;
+  }>;
+  relation_types: Array<{ relation_type: string; count: number }>;
+}
+
+export interface HardwareCatalogItem {
+  variant_id: string;
+  brand: string;
+  family: string;
+  family_label: string;
+  category_id: string;
+  category_zh: string;
+  model_raw: string;
+  series: string;
+  data_interface: string;
+  lens_mount: string;
+  dimensions_mm: string;
+  drawing_path: string;
+  drawing_notice: string;
+  accessory_count: number;
+  spec: Record<string, unknown>;
+  common_spec: Record<string, unknown>;
+}
+
+export interface AccessoryRelationItem {
+  relation_id: string;
+  source_brand: string;
+  source_category_zh: string;
+  source_model: string;
+  relation_type: string;
+  target_level: string;
+  target_raw: string;
+  target_brand: string;
+  target_model: string;
+  match_status: string;
+  evidence: string;
+  status: string;
+}
+
+export interface CompatibilityRuleItem {
+  rule_id: string;
+  version: string;
+  rule_type: string;
+  subject_type: string;
+  object_type: string;
+  scenario: string;
+  lhs: string;
+  operator: string;
+  rhs: string;
+  threshold: string;
+  unit: string;
+  missing_action: string;
+  description: string;
+  evidence: string;
+  status: string;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface ProductPriceItem {
+  price_id: string;
+  variant_id: string;
+  brand: string;
+  model_raw: string;
+  customer_ref: string;
+  price_version: string;
+  unit: string;
+  currency: string;
+  tax_included: boolean;
+  tax_rate: number | null;
+  unit_price: number;
+  min_qty: number;
+  max_qty: number | null;
+  valid_from: string;
+  valid_to: string;
+  evidence: string;
+  status: string;
+}
+
+export interface PricingOverviewData {
+  schema_ready: boolean;
+  rules: Array<{ pricing_rule_id: string; version: string; description: string; status: string }>;
+  prices: ProductPriceItem[];
+  conflicts: Array<{ first_id: string; second_id: string }>;
+}
+
 interface ApiEnvelope<T> {
   code: number;
   message: string;

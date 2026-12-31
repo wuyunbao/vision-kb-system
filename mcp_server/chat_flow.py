@@ -379,6 +379,7 @@ def persist(col: Any, req: VisionChatRequest, email: str, client: str, tools: To
     updated = dict(selection=state.model_dump(), status=answer.status, client_type=client, updated_at=stamp)
     updated["solution_id"] = state.delivered.solution_id if state.delivered else None
     saved = col.update_one({**owner, "revision": revision}, {"$set": updated, "$unset": {"busy_until": ""},
+                                                          "$addToSet": {"clients": client},
                                                           "$push": {"messages": {"$each": pair}}})
     if not saved.matched_count:
         raise HTTPException(409, "会话已更新，请先核对历史记录")

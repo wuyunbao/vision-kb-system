@@ -129,60 +129,25 @@ jest.mock('react-router-dom', () => ({
 test('renders registration form', () => {
   const { getByText, getByTestId, getByRole } = setup();
   expect(getByText(/Create your account/i)).toBeInTheDocument();
-  expect(getByRole('textbox', { name: /Full name/i })).toHaveClass('h-theme-auth-field');
   expect(getByRole('form', { name: /Registration form/i })).toBeVisible();
-  expect(getByRole('textbox', { name: /Username/i })).toBeInTheDocument();
-  expect(getByRole('textbox', { name: /Email/i })).toBeInTheDocument();
+  expect(getByTestId('username')).toHaveClass('h-theme-auth-field');
   expect(getByTestId('password')).toBeInTheDocument();
   expect(getByTestId('confirm_password')).toBeInTheDocument();
   expect(getByRole('button', { name: /Submit registration/i })).toBeInTheDocument();
   expect(getByRole('link', { name: 'Login' })).toBeInTheDocument();
   expect(getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
-  expect(getByRole('link', { name: /Continue with Google/i })).toBeInTheDocument();
-  expect(getByRole('link', { name: /Continue with Google/i })).toHaveAttribute(
-    'href',
-    'mock-server/oauth/google',
-  );
-  expect(getByRole('link', { name: /Continue with Facebook/i })).toBeInTheDocument();
-  expect(getByRole('link', { name: /Continue with Facebook/i })).toHaveAttribute(
-    'href',
-    'mock-server/oauth/facebook',
-  );
-  expect(getByRole('link', { name: /Continue with Github/i })).toBeInTheDocument();
-  expect(getByRole('link', { name: /Continue with Github/i })).toHaveAttribute(
-    'href',
-    'mock-server/oauth/github',
-  );
-  expect(getByRole('link', { name: /Continue with Discord/i })).toBeInTheDocument();
-  expect(getByRole('link', { name: /Continue with Discord/i })).toHaveAttribute(
-    'href',
-    'mock-server/oauth/discord',
-  );
-  expect(getByRole('link', { name: /Test SAML/i })).toBeInTheDocument();
-  expect(getByRole('link', { name: /Test SAML/i })).toHaveAttribute(
-    'href',
-    'mock-server/oauth/saml',
-  );
 });
 
 test('shows validation error messages', async () => {
-  const { getByTestId, getAllByRole, getByRole } = setup();
-  await userEvent.type(getByRole('textbox', { name: /Full name/i }), 'J');
-  await userEvent.type(getByRole('textbox', { name: /Username/i }), 'j');
-  await userEvent.type(getByRole('textbox', { name: /Email/i }), 'test');
+  const { getByTestId, getAllByRole } = setup();
+  await userEvent.type(getByTestId('username'), 'j');
   await userEvent.type(getByTestId('password'), 'pass');
   await userEvent.type(getByTestId('confirm_password'), 'password1');
   const alerts = getAllByRole('alert');
-  expect(alerts).toHaveLength(6);
-
-  // This first alert is for the theme toggle, which is empty within this test but still picked up by getAllByRole as an alert
-  expect(alerts[0]).toHaveTextContent('');
-
-  expect(alerts[1]).toHaveTextContent(/Name must be at least 3 characters/i);
-  expect(alerts[2]).toHaveTextContent(/Username must be at least 2 characters/i);
-  expect(alerts[3]).toHaveTextContent(/You must enter a valid email address/i);
-  expect(alerts[4]).toHaveTextContent(/Password must be at least 8 characters/i);
-  expect(alerts[5]).toHaveTextContent(/Passwords do not match/i);
+  expect(alerts.length).toBeGreaterThanOrEqual(4);
+  expect(alerts.some((a) => /3～32 位/.test(a.textContent ?? ''))).toBe(true);
+  expect(alerts.some((a) => /密码至少 8 个字符/.test(a.textContent ?? ''))).toBe(true);
+  expect(alerts.some((a) => /密码不一致/.test(a.textContent ?? ''))).toBe(true);
 });
 
 test('shows error message when registration fails', async () => {
@@ -198,17 +163,18 @@ test('shows error message when registration fails', async () => {
     },
   });
 
-  await userEvent.type(getByRole('textbox', { name: /Full name/i }), 'John Doe');
-  await userEvent.type(getByRole('textbox', { name: /Username/i }), 'johndoe');
-  await userEvent.type(getByRole('textbox', { name: /Email/i }), 'test@test.com');
+  await userEvent.type(getByTestId('username'), 'johndoe');
   await userEvent.type(getByTestId('password'), 'password');
   await userEvent.type(getByTestId('confirm_password'), 'password');
   await userEvent.click(getByRole('button', { name: /Submit registration/i }));
 
-  waitFor(() => {
-    expect(screen.getByTestId('registration-error')).toBeInTheDocument();
-    expect(screen.getByTestId('registration-error')).toHaveTextContent(
-      /There was an error attempting to register your account. Please try again. Registration failed/i,
+  await waitFor(() => {
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        username: 'johndoe',
+        name: 'johndoe',
+        email: 'johndoe@visionkb.local',
+      }),
     );
   });
 });
@@ -226,13 +192,13 @@ test('states the consent, with a link to each policy the deployment configured',
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
 
-  const terms = getByRole('link', { name: 'Terms of Service' });
+  const terms = getByRole('link', { name: '服务条款' });
   expect(terms).toHaveAttribute('href', 'https://example.com/terms');
   expect(terms).not.toHaveAttribute('target');
 
-  const privacy = getByRole('link', { name: 'Privacy Policy' });
+  const privacy = getByRole('link', { name: '隐私政策' });
   expect(privacy).toHaveAttribute('href', 'https://example.com/privacy');
   expect(privacy).not.toHaveAttribute('target');
 });
@@ -244,9 +210,9 @@ test('claims agreement only to the policy the deployment published', () => {
     }),
   });
 
-  expect(getByText(/By continuing, you acknowledge the/i)).toBeInTheDocument();
-  expect(getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你确认已了解/)).toBeInTheDocument();
+  expect(getByRole('link', { name: '隐私政策' })).toBeInTheDocument();
+  expect(queryByRole('link', { name: '服务条款' })).not.toBeInTheDocument();
 });
 
 test('claims agreement to terms a deployment published without a privacy policy', () => {
@@ -256,9 +222,9 @@ test('claims agreement to terms a deployment published without a privacy policy'
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
-  expect(getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Privacy Policy' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
+  expect(getByRole('link', { name: '服务条款' })).toBeInTheDocument();
+  expect(queryByRole('link', { name: '隐私政策' })).not.toBeInTheDocument();
 });
 
 /** `externalUrl` is an optional string, so an operator can set it to nothing.
@@ -272,15 +238,15 @@ test('treats a blank policy url as a policy the deployment never published', () 
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Privacy Policy' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
+  expect(queryByRole('link', { name: '隐私政策' })).not.toBeInTheDocument();
   expect(document.querySelector('a[href=""]')).toBeNull();
 });
 
 test('says nothing about policies a deployment never configured', () => {
   const { queryByText } = setup();
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });
 
 /** A deployment that collects an explicit acceptance after sign-in is not one
@@ -293,7 +259,7 @@ test('says nothing on a deployment that accepts its terms in a modal', () => {
     }),
   });
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });
 
 test('says nothing when every configured policy url is blank', () => {
@@ -304,5 +270,5 @@ test('says nothing when every configured policy url is blank', () => {
     }),
   });
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });

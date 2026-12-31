@@ -1,11 +1,12 @@
 import QuoteDetails from '~/components/VisionSolutionPreview/QuoteDetails';
 import { useLocalize } from '~/hooks';
 import { ExportButton } from '../../VisionSolutionPreview/ProtectedExport';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileSpreadsheet, FileText, Save } from 'lucide-react';
 import { Button, Input, Spinner } from '@librechat/client';
 import { cn } from '~/utils';
-import { adminFetch, type SolutionItem } from './api';
+import { adminFetch } from './api';
+import { downloadCsv, useHistoryPage } from './useHistoryPage';
 import {
   AdminCard,
   EmptyBlock,
@@ -16,40 +17,6 @@ import {
   TEXTAREA_CLASS,
 } from './ui';
 
-interface SolutionsResponse {
-  items: SolutionItem[];
-  categories: string[];
-  issue_categories: string[];
-}
-
-function downloadCsv(items: SolutionItem[]) {
-  const headers = ['ID', '生成时间', '分类', '生成人', '方案标题', '问题标注', '审核状态', '备注'];
-  const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const rows = items.map((s) =>
-    [
-      String(s.id),
-      s.created_at,
-      s.solution_category,
-      s.user_email || '匿名/内网',
-      s.title,
-      s.issue_category || '—',
-      s.review_status,
-      s.review_note,
-    ]
-      .map(escape)
-      .join(','),
-  );
-  const blob = new Blob([`\uFEFF${headers.join(',')}\n${rows.join('\n')}`], {
-    type: 'text/csv;charset=utf-8;',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `vision_solutions_${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function SolutionsTab({
   token,
   onNotify,
@@ -59,11 +26,7 @@ export function SolutionsTab({
   onNotify: (type: 'success' | 'error', text: string) => void;
   onMutated: () => void;
 }) {
-  const [items, setItems] = useState<SolutionItem[]>([]);
   const localize = useLocalize();
-  const [categories, setCategories] = useState<string[]>([]);
-  const [issueCategories, setIssueCategories] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [catFilter, setCatFilter] = useState('');
@@ -77,37 +40,9 @@ export function SolutionsTab({
   const [editIssue, setEditIssue] = useState('');
   const [editNote, setEditNote] = useState('');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams();
-      if (catFilter) qs.set('category', catFilter);
-      if (issueFilter) qs.set('issue_category', issueFilter);
-      if (userFilter.trim()) qs.set('user_email', userFilter.trim());
-      if (keyword.trim()) qs.set('keyword', keyword.trim());
-      const { data } = await adminFetch<SolutionsResponse>(
-        `/api/admin/solutions?${qs.toString()}`,
-        token,
-      );
-      setItems(data.items);
-      setCategories(data.categories);
-      setIssueCategories(data.issue_categories);
-      setSelectedId((prev) =>
-        prev && data.items.some((item) => item.id === prev) ? prev : (data.items[0]?.id ?? null),
-      );
-    } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : '加载方案列表失败');
-    } finally {
-      setLoading(false);
-    }
-  }, [catFilter, issueFilter, userFilter, keyword, token, onNotify]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadData();
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [loadData]);
+  const { items, categories, issueCategories, loading, hasMore, loadData, record, filters } =
+    useHistoryPage({ catFilter, issueFilter, userFilter, keyword, token, onNotify, selectedId, setSelectedId });
+  const [exporting, setExporting] = useState(false);
 
   const selected = items.find((item) => item.id === selectedId) ?? null;
 
@@ -195,22 +130,31 @@ export function SolutionsTab({
             variant="outline"
             size="sm"
             className="h-9 justify-center"
-            disabled={items.length === 0}
-            onClick={() => downloadCsv(items)}
+            disabled={loading || exporting || items.length === 0}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await downloadCsv(filters, token);
+              } catch {
+                onNotify('error', localize('com_vision_csv_error'));
+              } finally {
+                setExporting(false);
+              }
+            }}
           >
             <Download className="size-4" aria-hidden="true" />
-            {localize('com_vision_export_csv')} ({items.length})
+            {exporting ? <Spinner /> : localize('com_vision_export_all')}
           </Button>
         </div>
       </AdminCard>
 
-      {loading ? <LoadingBlock text="正在加载已生成方案..." /> : null}
+      {loading && !items.length ? <LoadingBlock text="正在加载已生成方案..." /> : null}
       {!loading && items.length === 0 && (
         <AdminCard>
           <EmptyBlock text="暂无符合筛选条件的生成方案记录" />
         </AdminCard>
       )}
-      {!loading && items.length > 0 && (
+      {items.length > 0 && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <AdminCard className="overflow-hidden p-0 lg:col-span-7">
             <div className="border-border-light flex items-center justify-between border-b px-5 py-3">
@@ -279,6 +223,12 @@ export function SolutionsTab({
                   })}
                 </tbody>
               </table>
+              {hasMore && (
+                <Button className="w-full" variant="outline" disabled={loading}
+                  onClick={() => void loadData(items[items.length - 1].id)}>
+                  {localize('com_vision_more_records')}
+                </Button>
+              )}
             </div>
           </AdminCard>
 
@@ -309,6 +259,14 @@ export function SolutionsTab({
                   <QuoteDetails solutionId={selected.id} />
                 </div>
 
+                {record && record.id === selected.id && (
+                  <details key={selected.id} className="text-xs">
+                    <summary className="cursor-pointer font-semibold">{localize('com_vision_snapshot')}</summary>
+                    <pre className="bg-surface-tertiary mt-2 max-h-80 overflow-auto rounded-lg p-3 whitespace-pre-wrap break-all">
+                      {JSON.stringify({ requirement: record.requirement, solution: record.solution_json }, null, 2)}
+                    </pre>
+                  </details>
+                )}
                 <div>
                   <div className="text-text-secondary mb-2 text-xs font-medium">
                     {localize('com_vision_downloads')}

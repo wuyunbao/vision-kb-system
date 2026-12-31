@@ -28,9 +28,9 @@ class SolutionAnnotationBody(BaseModel):
 
 
 class CreateUserBody(BaseModel):
-    email: str = Field(min_length=3, max_length=160)
-    name: str = Field(min_length=1, max_length=80)
     username: str = Field(default="", max_length=80)
+    email: str = Field(default="", max_length=160)
+    name: str = Field(default="", max_length=80)
     password: str = Field(min_length=8, max_length=128)
     role: Literal["USER", "ADMIN"] = "USER"
 

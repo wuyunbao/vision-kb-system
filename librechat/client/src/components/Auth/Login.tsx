@@ -122,7 +122,7 @@ function Login() {
           setError={setError}
         />
       )}
-      {startupConfig?.registrationEnabled === true && (
+      {startupConfig?.registrationEnabled === true ? (
         <p className="text-text-secondary my-4 text-center text-sm font-light">
           {' '}
           {localize('com_auth_no_account')}{' '}
@@ -132,6 +132,10 @@ function Login() {
           >
             {localize('com_auth_sign_up')}
           </a>
+        </p>
+      ) : (
+        <p className="text-text-tertiary my-4 text-center text-xs select-none">
+          企业内网受控系统 · 账号由系统管理员统一创建与授权
         </p>
       )}
     </>

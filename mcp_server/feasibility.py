@@ -57,7 +57,13 @@ NON_OPTICAL_PHYSICS_PATTERNS: tuple[tuple[str, str], ...] = (
 OUTSIDE_BRAND_KEYWORDS: tuple[str, ...] = (
     "康耐视", "cognex", "基恩士", "keyence", "东正光学", "dongzheng",
     "施耐德", "schneider", "普密斯", "pomeas", "computar", "锐视光电",
+    "达尔萨", "teledyne", "dalsa", "菲力尔", "flir", "pointgrey",
+    "allied vision", "西克", "欧姆龙", "omron", "茉丽特", "moritex",
+    "凌云光", "luster", "度申", "do3think", "埃科光电", "ikap",
+    "慕藤光", "mvotem", "浩蓝光电", "富士能", "fujinon", "小原光学", "kowa",
+    "卡尔蔡司", "zeiss", "徕卡", "leica", "宾得", "pentax",
 )
+OUTSIDE_BRAND_SHORT_TOKENS: tuple[str, ...] = ("ids", "avt", "ccs", "vst", "sick")
 
 
 class RequirementInput(BaseModel):
@@ -67,9 +73,9 @@ class RequirementInput(BaseModel):
 
     oversampling_factor: Literal[3, 5, 10] | None = None
     raw_question: str = Field(default="", description="用户原始自然语言需求描述")
-    scene_mode: Literal["2d_area", "linescan", "3d_profile", "code_reading"] = Field(
+    scene_mode: Literal["2d_area", "linescan", "3d_profile", "code_reading", "multi_station"] = Field(
         default="2d_area",
-        description="场景形态：2d_area 面阵 / linescan 线阵 / 3d_profile 3D轮廓定位 / code_reading 读码识别",
+        description="场景形态：2d_area 面阵 / linescan 线阵 / 3d_profile 3D轮廓定位 / code_reading 读码识别 / multi_station 多工位",
     )
     task_type: Literal["detection", "measurement", "positioning", "recognition"] = Field(
         default="detection",
@@ -154,7 +160,10 @@ def detect_out_of_scope_text(raw_text: str) -> FeasibilityVerdict | None:
         )
     lowered = text.lower()
     hit_brands = [b for b in OUTSIDE_BRAND_KEYWORDS if b in lowered]
-    if hit_brands and re.search(r"(推荐|选型|参数|规格|型号|对比)", text):
+    for tok in OUTSIDE_BRAND_SHORT_TOKENS:
+        if re.search(rf"(?<![a-z0-9_-]){re.escape(tok)}(?![a-z0-9_-])", lowered):
+            hit_brands.append(tok.upper())
+    if hit_brands and re.search(r"(推荐|选型|参数|规格|型号|对比|相机|镜头|光源|读码)", text):
         return FeasibilityVerdict(
             verdict="out_of_scope",
             allow_selection=False,

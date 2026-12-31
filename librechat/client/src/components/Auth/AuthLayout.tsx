@@ -91,12 +91,20 @@ function AuthLayout({
     <div className="bg-surface-primary relative flex min-h-screen flex-col">
       <Banner />
       <BlinkAnimation active={isFetching}>
-        <div className="mt-6 h-10 w-full bg-cover">
-          <img
-            src="assets/logo.svg"
-            className="h-full w-full object-contain"
-            alt={localize('com_ui_logo', { 0: startupConfig?.appTitle ?? 'LibreChat' })}
-          />
+        <div className="mt-8 flex flex-col items-center px-4 text-center">
+          <div className="h-11 w-11">
+            <img
+              src="assets/logo.svg"
+              className="h-full w-full object-contain"
+              alt={localize('com_ui_logo', { 0: startupConfig?.appTitle ?? '机器视觉智能问答与选型系统' })}
+            />
+          </div>
+          <div className="text-text-primary mt-2.5 text-lg font-bold tracking-tight select-none">
+            {startupConfig?.appTitle || '机器视觉智能问答与选型系统'}
+          </div>
+          <div className="text-text-secondary mt-0.5 text-xs select-none">
+            14 品牌硬件参数库 · 确定性光学核算 · 离线视觉方案生成
+          </div>
         </div>
       </BlinkAnimation>
       <DisplayError />

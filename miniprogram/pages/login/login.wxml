@@ -1,0 +1,15 @@
+<view class="container">
+  <view class="card">
+    <view class="section-title">机器视觉智能选型 · 统一账号登录</view>
+    <view class="muted">使用管理员分配的固定用户名登录，与 Web 端会话历史及权限实时互通。</view>
+
+    <text class="field-label">用户名</text>
+    <input class="input-box" type="text" placeholder="请输入固定用户名（如 zhouzp）" value="{{username}}" bindinput="onUsername" />
+
+    <text class="field-label">登录密码</text>
+    <input class="input-box" password="true" placeholder="请输入密码" value="{{password}}" bindinput="onPassword" />
+
+    <view wx:if="{{errorMsg}}" class="warn-box">{{errorMsg}}</view>
+    <button class="btn-primary" loading="{{loading}}" bindtap="onSubmit">登录并同步历史记录</button>
+  </view>
+</view>

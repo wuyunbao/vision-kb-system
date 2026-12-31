@@ -119,11 +119,15 @@ test('renders login form', () => {
       setError={jest.fn()}
     />,
   );
-  expect(getByLabelText(/email/i)).toHaveClass('h-theme-auth-field');
-  expect(getByLabelText(/password/i)).toBeInTheDocument();
+  expect(getByLabelText('用户名')).toHaveClass('h-theme-auth-field');
+  expect(getByLabelText('密码')).toBeInTheDocument();
 });
 
-test('submits login form', async () => {
+test.each([
+  ['engineer01', 'engineer01@visionkb.local'],
+  ['legacy@example.org', 'legacy@example.org'],
+])('submits the canonical login address for %s', async (account, email) => {
+  mockLogin.mockClear();
   const { getByLabelText } = render(
     <Login
       onSubmit={mockLogin}
@@ -132,15 +136,18 @@ test('submits login form', async () => {
       setError={jest.fn()}
     />,
   );
-  const emailInput = getByLabelText(/email/i);
-  const passwordInput = getByLabelText(/password/i);
+  const usernameInput = getByLabelText('用户名');
+  const passwordInput = getByLabelText('密码');
   const submitButton = getByTestId(document.body, 'login-button');
 
-  await userEvent.type(emailInput, 'test@example.com');
+  await userEvent.type(usernameInput, account);
   await userEvent.type(passwordInput, 'password');
   await userEvent.click(submitButton);
 
-  expect(mockLogin).toHaveBeenCalledWith({ email: 'test@example.com', password: 'password' });
+  expect(mockLogin).toHaveBeenCalledWith({
+    email,
+    password: 'password',
+  });
 });
 
 test('displays validation error messages', async () => {
@@ -152,14 +159,14 @@ test('displays validation error messages', async () => {
       setError={jest.fn()}
     />,
   );
-  const emailInput = getByLabelText(/email/i);
-  const passwordInput = getByLabelText(/password/i);
+  const usernameInput = getByLabelText('用户名');
+  const passwordInput = getByLabelText('密码');
   const submitButton = getByTestId(document.body, 'login-button');
 
-  await userEvent.type(emailInput, 'test');
+  await userEvent.type(usernameInput, 'ab');
   await userEvent.type(passwordInput, 'pass');
   await userEvent.click(submitButton);
 
-  expect(getByText(/You must enter a valid email address/i)).toBeInTheDocument();
-  expect(getByText(/Password must be at least 8 characters/i)).toBeInTheDocument();
+  expect(getByText(/用户名至少 3 个字符/i)).toBeInTheDocument();
+  expect(getByText(/密码至少 8 个字符/)).toBeInTheDocument();
 });
