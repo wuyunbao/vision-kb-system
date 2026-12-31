@@ -120,10 +120,14 @@ test('renders login form', () => {
     />,
   );
   expect(getByLabelText('用户名')).toHaveClass('h-theme-auth-field');
-  expect(getByLabelText(/password/i)).toBeInTheDocument();
+  expect(getByLabelText('密码')).toBeInTheDocument();
 });
 
-test('submits login form with plain username or legacy email', async () => {
+test.each([
+  ['engineer01', 'engineer01@visionkb.local'],
+  ['legacy@example.org', 'legacy@example.org'],
+])('submits the canonical login address for %s', async (account, email) => {
+  mockLogin.mockClear();
   const { getByLabelText } = render(
     <Login
       onSubmit={mockLogin}
@@ -133,15 +137,15 @@ test('submits login form with plain username or legacy email', async () => {
     />,
   );
   const usernameInput = getByLabelText('用户名');
-  const passwordInput = getByLabelText(/password/i);
+  const passwordInput = getByLabelText('密码');
   const submitButton = getByTestId(document.body, 'login-button');
 
-  await userEvent.type(usernameInput, 'engineer01');
+  await userEvent.type(usernameInput, account);
   await userEvent.type(passwordInput, 'password');
   await userEvent.click(submitButton);
 
   expect(mockLogin).toHaveBeenCalledWith({
-    email: 'engineer01@visionkb.local',
+    email,
     password: 'password',
   });
 });
@@ -156,7 +160,7 @@ test('displays validation error messages', async () => {
     />,
   );
   const usernameInput = getByLabelText('用户名');
-  const passwordInput = getByLabelText(/password/i);
+  const passwordInput = getByLabelText('密码');
   const submitButton = getByTestId(document.body, 'login-button');
 
   await userEvent.type(usernameInput, 'ab');
@@ -164,5 +168,5 @@ test('displays validation error messages', async () => {
   await userEvent.click(submitButton);
 
   expect(getByText(/用户名至少 3 个字符/i)).toBeInTheDocument();
-  expect(getByText(/Password must be at least 8 characters/i)).toBeInTheDocument();
+  expect(getByText(/密码至少 8 个字符/)).toBeInTheDocument();
 });

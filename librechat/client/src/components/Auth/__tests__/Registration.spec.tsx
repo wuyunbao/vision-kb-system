@@ -146,8 +146,8 @@ test('shows validation error messages', async () => {
   const alerts = getAllByRole('alert');
   expect(alerts.length).toBeGreaterThanOrEqual(4);
   expect(alerts.some((a) => /3～32 位/.test(a.textContent ?? ''))).toBe(true);
-  expect(alerts.some((a) => /Password must be at least 8 characters/i.test(a.textContent ?? ''))).toBe(true);
-  expect(alerts.some((a) => /Passwords do not match/i.test(a.textContent ?? ''))).toBe(true);
+  expect(alerts.some((a) => /密码至少 8 个字符/.test(a.textContent ?? ''))).toBe(true);
+  expect(alerts.some((a) => /密码不一致/.test(a.textContent ?? ''))).toBe(true);
 });
 
 test('shows error message when registration fails', async () => {
@@ -192,13 +192,13 @@ test('states the consent, with a link to each policy the deployment configured',
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
 
-  const terms = getByRole('link', { name: 'Terms of Service' });
+  const terms = getByRole('link', { name: '服务条款' });
   expect(terms).toHaveAttribute('href', 'https://example.com/terms');
   expect(terms).not.toHaveAttribute('target');
 
-  const privacy = getByRole('link', { name: 'Privacy Policy' });
+  const privacy = getByRole('link', { name: '隐私政策' });
   expect(privacy).toHaveAttribute('href', 'https://example.com/privacy');
   expect(privacy).not.toHaveAttribute('target');
 });
@@ -210,9 +210,9 @@ test('claims agreement only to the policy the deployment published', () => {
     }),
   });
 
-  expect(getByText(/By continuing, you acknowledge the/i)).toBeInTheDocument();
-  expect(getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你确认已了解/)).toBeInTheDocument();
+  expect(getByRole('link', { name: '隐私政策' })).toBeInTheDocument();
+  expect(queryByRole('link', { name: '服务条款' })).not.toBeInTheDocument();
 });
 
 test('claims agreement to terms a deployment published without a privacy policy', () => {
@@ -222,9 +222,9 @@ test('claims agreement to terms a deployment published without a privacy policy'
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
-  expect(getByRole('link', { name: 'Terms of Service' })).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Privacy Policy' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
+  expect(getByRole('link', { name: '服务条款' })).toBeInTheDocument();
+  expect(queryByRole('link', { name: '隐私政策' })).not.toBeInTheDocument();
 });
 
 /** `externalUrl` is an optional string, so an operator can set it to nothing.
@@ -238,15 +238,15 @@ test('treats a blank policy url as a policy the deployment never published', () 
     }),
   });
 
-  expect(getByText(/By continuing, you agree to the/i)).toBeInTheDocument();
-  expect(queryByRole('link', { name: 'Privacy Policy' })).not.toBeInTheDocument();
+  expect(getByText(/继续即表示你同意/)).toBeInTheDocument();
+  expect(queryByRole('link', { name: '隐私政策' })).not.toBeInTheDocument();
   expect(document.querySelector('a[href=""]')).toBeNull();
 });
 
 test('says nothing about policies a deployment never configured', () => {
   const { queryByText } = setup();
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });
 
 /** A deployment that collects an explicit acceptance after sign-in is not one
@@ -259,7 +259,7 @@ test('says nothing on a deployment that accepts its terms in a modal', () => {
     }),
   });
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });
 
 test('says nothing when every configured policy url is blank', () => {
@@ -270,5 +270,5 @@ test('says nothing when every configured policy url is blank', () => {
     }),
   });
 
-  expect(queryByText(/By continuing/i)).not.toBeInTheDocument();
+  expect(queryByText(/继续即表示/)).not.toBeInTheDocument();
 });
